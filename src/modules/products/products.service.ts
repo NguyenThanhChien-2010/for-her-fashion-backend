@@ -27,6 +27,7 @@ import {
 import { ProductCreateDto } from './dto/product-create.dto';
 import { ProductPatchDto } from './dto/product-patch.dto';
 import { ProductImageDto } from './dto/product-image.dto';
+import { toPublicProductResponse } from './public-product.mapper';
 
 export interface ProductRequester {
   id: number | string;
@@ -138,40 +139,7 @@ export class ProductsService {
   }
 
   private toResponse(product: ProductWithImages): ProductResponse {
-    return {
-      id: String(product.id),
-      name: product.name,
-      slug: product.slug,
-      baseCode: product.baseCode,
-      categoryId: String(product.categoryId),
-      price: Number(product.price),
-      discountPercent: product.discountPercent,
-      isNew: product.isNew,
-      isBestSeller: product.isBestSeller,
-      ...(product.description !== null
-        ? { description: product.description }
-        : {}),
-      ...(product.productDetails !== null
-        ? { productDetails: product.productDetails }
-        : {}),
-      status: product.status,
-      imageFileIds: product.images.map((image) =>
-        String(image.fileId),
-      ),
-      ...(product.images.some((image) => image.colorId !== null)
-        ? {
-            images: product.images.map((image) => ({
-              fileId: String(image.fileId),
-              colorId:
-                image.colorId === null
-                  ? null
-                  : String(image.colorId),
-              sortOrder: image.sortOrder,
-            })),
-          }
-        : {}),
-      version: product.version,
-    };
+    return toPublicProductResponse(product);
   }
 
   private assertAdmin(requester: ProductRequester): void {
