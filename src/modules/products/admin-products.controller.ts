@@ -70,7 +70,7 @@ export class AdminProductsController {
   // ==========================================
 
   @Post()
-  @Roles(UserRole.ADMIN)
+  @Roles(UserRole.ADMIN, UserRole.STAFF)
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({
     summary: 'Tạo sản phẩm',

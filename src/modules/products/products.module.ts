@@ -18,6 +18,8 @@ import { PublicProductsController } from './public-products.controller';
 import { PublicProductsFiltersService } from './public-products-filters.service';
 import { PublicProductVariantsController } from './public-product-variants.controller';
 import { PublicProductVariantsService } from './public-product-variants.service';
+import { RecentlyViewedProductsController } from './recently-viewed-products.controller';
+import { RecentlyViewedProductsService } from './recently-viewed-products.service';
 
 // ==========================================
 // COLORS & SIZES
@@ -65,6 +67,7 @@ import { PublicSizeChartController } from './public-size-chart.controller';
     // Public Products
     PublicProductsController,
     PublicProductVariantsController,
+    RecentlyViewedProductsController,
 
     // Colors & Sizes
     AdminColorsController,
@@ -89,6 +92,7 @@ import { PublicSizeChartController } from './public-size-chart.controller';
     PublicProductsService,
     PublicProductsFiltersService,
     PublicProductVariantsService,
+    RecentlyViewedProductsService,
 
     // Colors & Sizes
     ProductOptionsService,

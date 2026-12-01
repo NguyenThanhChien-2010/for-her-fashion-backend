@@ -20,6 +20,7 @@ import { RefreshTokenDto } from './dto/refresh-token.dto';
 import { RegisterDto } from './dto/register.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { TokenDto } from './dto/token.dto';
+import { InternalAccountSetupDto } from './dto/internal-account-setup.dto';
 
 @ApiTags('M01')
 @Controller()
@@ -34,6 +35,7 @@ export class AuthController {
   @ApiOperation({
     summary: 'Đăng ký tài khoản khách hàng',
     description:
+      'Nhận họ tên, email, số điện thoại và ngày sinh; lưu ngày sinh vào hồ sơ thành viên. ' +
       'Tạo tài khoản chờ xác thực (emailVerifiedAt null), phát mã xác thực hạn 24 giờ và băm Argon2id mật khẩu.',
   })
   @ApiSuccessResponse(201, ActionResultDto)
@@ -80,8 +82,9 @@ export class AuthController {
   @Post('auth/login')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: 'Đăng nhập khách hàng',
-    description: 'Đăng nhập bằng email hoặc số điện thoại (identifier). Trả cặp token và Account.',
+    summary: 'Đăng nhập dùng chung',
+    description:
+      'Khách hàng, STAFF và ADMIN dùng cùng endpoint. Trả role trong account để frontend điều hướng; quyền truy cập API vẫn do role guard kiểm tra.',
   })
   @ApiSuccessResponse(200, AuthTokensDto)
   @ApiErrorResponses(400, 401, 403, 422, 429, 500)
@@ -161,5 +164,20 @@ export class AuthController {
   @ApiErrorResponses(400, 422, 429, 500)
   resetPassword(@Body() dto: ResetPasswordDto) {
     return this.authService.resetPassword(dto);
+  }
+
+  @Public()
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @Post('auth/internal-accounts/accept-invitation')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Thiết lập mật khẩu tài khoản nội bộ',
+    description:
+      'Dùng liên kết mời một lần trong 24 giờ để đặt mật khẩu, xác thực email nội bộ và hoàn tất kích hoạt. Không tự đăng nhập.',
+  })
+  @ApiSuccessResponse(200, ActionResultDto)
+  @ApiErrorResponses(400, 422, 429, 500)
+  completeInternalAccountSetup(@Body() dto: InternalAccountSetupDto) {
+    return this.authService.completeInternalAccountSetup(dto);
   }
 }

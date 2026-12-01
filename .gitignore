@@ -4,7 +4,8 @@ Thumbs.db
 Desktop.ini
 
 # Editor and IDE settings
-.vscode/
+.vscode/*
+!.vscode/settings.json
 .idea/
 *.swp
 *.swo

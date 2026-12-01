@@ -25,6 +25,7 @@ import {
 
 import { ProductOptionsService } from '../src/modules/products/product-options.service';
 import { PrismaService } from '../src/modules/prisma/prisma.service';
+import { IdempotencyService } from '../src/common/services/idempotency.service';
 
 import { RolesGuard } from '../src/common/guards/roles.guard';
 import { TransformResponseInterceptor } from '../src/common/interceptors/transform-response.interceptor';
@@ -43,6 +44,10 @@ const prismaMock = {
     findMany: jest.fn(),
     count: jest.fn(),
   },
+};
+
+const idempotencyMock = {
+  execute: jest.fn(),
 };
 
 // ==========================================
@@ -99,6 +104,10 @@ class TestAuthGuard implements CanActivate {
     {
       provide: PrismaService,
       useValue: prismaMock,
+    },
+    {
+      provide: IdempotencyService,
+      useValue: idempotencyMock,
     },
     {
       provide: APP_GUARD,

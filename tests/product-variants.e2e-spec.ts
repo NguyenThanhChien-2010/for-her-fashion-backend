@@ -175,15 +175,19 @@ describe('BE-02 ProductVariant HTTP E2E', () => {
     expect(tx.productVariant.create).not.toHaveBeenCalled();
   });
 
-  it('3. STAFF không được tạo - 403', async () => {
-    await request(app.getHttpServer())
+  it('3. STAFF tạo biến thể và sinh SKU - 201', async () => {
+    const response = await request(app.getHttpServer())
       .post(endpoint)
       .set('Authorization', 'Bearer test-staff')
       .set('Idempotency-Key', validKey)
       .send(validBody)
-      .expect(HttpStatus.FORBIDDEN);
+      .expect(HttpStatus.CREATED);
 
-    expect(tx.productVariant.create).not.toHaveBeenCalled();
+    expect(response.body.data).toMatchObject({
+      sku: 'AD10005B02REDBE02M',
+      status: 'ACTIVE',
+    });
+    expect(tx.productVariant.create).toHaveBeenCalledTimes(1);
   });
 
   it('4. CUSTOMER không được tạo - 403', async () => {
@@ -270,12 +274,14 @@ describe('BE-02 ProductVariant HTTP E2E', () => {
       .expect(HttpStatus.BAD_REQUEST);
   });
 
-  it('12. Tạo SKU không thay đổi tồn kho', async () => {
+  it('12. Tạo SKU khởi tạo bản ghi tồn kho', async () => {
     await adminRequest()
       .send(validBody)
       .expect(HttpStatus.CREATED);
 
-    expect(tx.inventory.create).not.toHaveBeenCalled();
+    expect(tx.inventory.create).toHaveBeenCalledWith({
+      data: { variantId: 10 },
+    });
     expect(tx.inventory.update).not.toHaveBeenCalled();
 
     expect(tx.auditLog.create).toHaveBeenCalledTimes(1);

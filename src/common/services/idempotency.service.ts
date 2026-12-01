@@ -4,6 +4,7 @@ import {
   Injectable,
 } from '@nestjs/common';
 
+import { createHash } from 'node:crypto';
 import { Prisma } from '@prisma/client';
 
 import {
@@ -12,6 +13,18 @@ import {
 } from '../database/prisma.service';
 
 class DuplicateClaimError extends Error {}
+
+export function hashIdempotencyRequest(
+  payload: Record<string, unknown>,
+): string {
+  const serialized = JSON.stringify(payload);
+
+  if (serialized === undefined) {
+    throw new TypeError('Idempotency payload must be serializable.');
+  }
+
+  return createHash('sha256').update(serialized).digest('hex');
+}
 
 @Injectable()
 export class IdempotencyService {
@@ -49,24 +62,6 @@ export class IdempotencyService {
     }
   }
 
-  // ==========================================
-  // EXECUTE
-  // ==========================================
-
-  /**
-   * Thực hiện nghiệp vụ trong Prisma transaction.
-   *
-   * subjectKey: người thực hiện
-   * key: Idempotency-Key
-   * scope: tên nghiệp vụ
-   * fn: callback thực hiện nghiệp vụ
-   * requestHash: SHA-256 của dữ liệu nghiệp vụ
-   *
-   * requestHash là tham số tùy chọn để giữ
-   * tương thích với các module hiện có.
-   *
-   * Side effect bên ngoài DB phải đi qua outbox.
-   */
   async execute<T extends Prisma.JsonValue>(
     subjectKey: string,
     key: string,
@@ -92,9 +87,7 @@ export class IdempotencyService {
         async (tx) => {
           const now = new Date();
 
-          // ==================================
-          // 1. XÓA KEY ĐÃ HẾT HẠN
-          // ==================================
+          //  XÓA KEY ĐÃ HẾT HẠN
 
           await tx.idempotencyKey.deleteMany({
             where: {
@@ -107,9 +100,7 @@ export class IdempotencyService {
             },
           });
 
-          // ==================================
-          // 2. KIỂM TRA KEY ĐÃ TỒN TẠI
-          // ==================================
+          // KIỂM TRA KEY ĐÃ TỒN TẠI
 
           const existing =
             await tx.idempotencyKey.findUnique({
@@ -140,9 +131,7 @@ export class IdempotencyService {
             return existing.response as T;
           }
 
-          // ==================================
-          // 3. CLAIM IDEMPOTENCY KEY
-          // ==================================
+          // CLAIM IDEMPOTENCY KEY
 
           const claim = await tx.idempotencyKey
             .create({
@@ -167,15 +156,11 @@ export class IdempotencyService {
               throw error;
             });
 
-          // ==================================
           // 4. THỰC HIỆN NGHIỆP VỤ
-          // ==================================
 
           const result = await fn(tx);
 
-          // ==================================
           // 5. LƯU KẾT QUẢ
-          // ==================================
 
           await tx.idempotencyKey.update({
             where: {
@@ -195,9 +180,8 @@ export class IdempotencyService {
         },
       );
     } catch (error) {
-      // ====================================
+
       // 6. REQUEST ĐỒNG THỜI CÙNG KEY
-      // ====================================
 
       if (error instanceof DuplicateClaimError) {
         const existing =
@@ -224,9 +208,7 @@ export class IdempotencyService {
         );
       }
 
-      // ====================================
-      // 7. DATABASE TRANSACTION CONFLICT
-      // ====================================
+      // DATABASE TRANSACTION CONFLICT
 
       if (this.isPrismaError(error, 'P2034')) {
         throw new ConflictException(
@@ -238,9 +220,7 @@ export class IdempotencyService {
     }
   }
 
-  // ==========================================
   // PRISMA ERROR HELPER
-  // ==========================================
 
   private isPrismaError(
     error: unknown,

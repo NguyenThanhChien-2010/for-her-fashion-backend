@@ -1,6 +1,7 @@
 
 import { Prisma } from '@prisma/client';
 
+import { IdempotencyService } from '../../common/services/idempotency.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { ProductOptionsService } from './product-options.service';
 
@@ -14,6 +15,9 @@ describe('BE-02 ProductOptionsService', () => {
       findMany: jest.fn(),
       count: jest.fn(),
     },
+  };
+  const idempotency = {
+    execute: jest.fn(),
   };
 
   let service: ProductOptionsService;
@@ -55,6 +59,7 @@ describe('BE-02 ProductOptionsService', () => {
 
     service = new ProductOptionsService(
       prisma as unknown as PrismaService,
+      idempotency as unknown as IdempotencyService,
     );
   });
 
@@ -99,6 +104,7 @@ describe('BE-02 ProductOptionsService', () => {
         id: true,
         name: true,
         skuSuffix: true,
+        hex: true,
         groupId: true,
       },
     });

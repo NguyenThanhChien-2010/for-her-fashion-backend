@@ -17,6 +17,7 @@ import { PrismaService } from '../../modules/prisma/prisma.service';
 import { apiErrorPayload, ErrorCode } from '../../common/errors/api-error';
 import {
   AccountResponse,
+  AccountDetailResponse,
   ActionResult,
   AuthTokens,
   JwtPayload,
@@ -27,6 +28,7 @@ import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
 import { EmailRequestDto } from './dto/email-request.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
+import { InternalAccountSetupDto } from './dto/internal-account-setup.dto';
 
 const VERIFICATION_TTL_MS = 24 * 60 * 60 * 1000;
 const PASSWORD_RESET_TTL_MS = 30 * 60 * 1000;
@@ -44,15 +46,17 @@ export class AuthService {
 
   async register(dto: RegisterDto): Promise<ActionResult> {
     const email = dto.email.trim().toLowerCase();
+    const phone = dto.phone.trim();
+    const dateOfBirth = new Date(`${dto.dateOfBirth}T00:00:00.000Z`);
     const existing = await this.prisma.user.findFirst({
-      where: { email },
+      where: { OR: [{ email }, { phone }] },
       select: { id: true },
     });
     if (existing) {
       throw new ConflictException(
         apiErrorPayload(
           ErrorCode.CONFLICT,
-          'Email đã được đăng ký.',
+          'Email hoặc số điện thoại đã được đăng ký.',
         ),
       );
     }
@@ -68,6 +72,7 @@ export class AuthService {
           email,
           passwordHash,
           fullName: dto.fullName.trim(),
+          phone,
           role: UserRole.CUSTOMER,
           status: UserStatus.ACTIVE,
           emailVerifiedAt: null,
@@ -75,6 +80,9 @@ export class AuthService {
         select: { id: true },
       });
       userId = user.id;
+      await tx.memberProfile.create({
+        data: { userId, dateOfBirth },
+      });
       await tx.authToken.create({
         data: {
           userId,
@@ -86,7 +94,7 @@ export class AuthService {
     });
 
     // Bộ gửi email nhận token thô; database chỉ lưu hash.
-    this.events.emit('auth.email_verification', { userId, token: rawToken });
+    this.events.emit('auth.email_verification', { userId, email, token: rawToken });
     this.logger.info({ userId }, 'User registered');
     return {
       status: 'PENDING_VERIFICATION',
@@ -153,7 +161,7 @@ export class AuthService {
     const email = dto.email.trim().toLowerCase();
     const user = await this.prisma.user.findUnique({
       where: { email },
-      select: { id: true, emailVerifiedAt: true, status: true },
+      select: { id: true, email: true, emailVerifiedAt: true, status: true },
     });
     if (user && !user.emailVerifiedAt && user.status !== UserStatus.LOCKED) {
       const rawToken = randomBytes(32).toString('hex');
@@ -176,7 +184,11 @@ export class AuthService {
           },
         });
       });
-      this.events.emit('auth.email_verification', { userId: user.id, token: rawToken });
+      this.events.emit('auth.email_verification', {
+        userId: user.id,
+        email: user.email,
+        token: rawToken,
+      });
     }
     return response;
   }
@@ -187,19 +199,11 @@ export class AuthService {
     ipAddress?: string,
   ): Promise<AuthTokens> {
     const user = await this.findUserByIdentifier(dto.identifier);
-    if (!user || !(await argon2.verify(user.passwordHash, dto.password))) {
+    if (!user?.passwordHash || !(await argon2.verify(user.passwordHash, dto.password))) {
       throw new UnauthorizedException(
         apiErrorPayload(
           ErrorCode.UNAUTHORIZED,
           'Thông tin đăng nhập không chính xác.',
-        ),
-      );
-    }
-    if (user.role !== UserRole.CUSTOMER) {
-      throw new ForbiddenException(
-        apiErrorPayload(
-          ErrorCode.FORBIDDEN,
-          'Tài khoản nội bộ không được đăng nhập khu vực khách hàng.',
         ),
       );
     }
@@ -211,7 +215,7 @@ export class AuthService {
     });
     await this.writeAuditLog({
       actorId: user.id,
-      action: 'LOGIN',
+      action: user.role === UserRole.CUSTOMER ? 'LOGIN' : 'ADMIN_LOGIN',
       entityType: 'User',
       entityId: String(user.id),
       ip: ipAddress,
@@ -225,7 +229,7 @@ export class AuthService {
     ipAddress?: string,
   ): Promise<AuthTokens> {
     const user = await this.findUserByIdentifier(dto.identifier);
-    if (!user || !(await argon2.verify(user.passwordHash, dto.password))) {
+    if (!user?.passwordHash || !(await argon2.verify(user.passwordHash, dto.password))) {
       throw new UnauthorizedException(
         apiErrorPayload(
           ErrorCode.UNAUTHORIZED,
@@ -391,9 +395,9 @@ export class AuthService {
     const email = dto.email.trim().toLowerCase();
     const user = await this.prisma.user.findUnique({
       where: { email },
-      select: { id: true },
+      select: { id: true, email: true, passwordHash: true },
     });
-    if (user) {
+    if (user?.passwordHash) {
       const rawToken = randomBytes(32).toString('hex');
       await this.prisma.$transaction(async (tx) => {
         await tx.authToken.updateMany({
@@ -415,7 +419,11 @@ export class AuthService {
         });
       });
       // Bộ gửi email nhận token thô; database chỉ lưu hash.
-      this.events.emit('auth.password_reset', { userId: user.id, token: rawToken });
+      this.events.emit('auth.password_reset', {
+        userId: user.id,
+        email: user.email,
+        token: rawToken,
+      });
     }
     return response;
   }
@@ -482,20 +490,135 @@ export class AuthService {
     return { status: 'COMPLETED', message: 'Đặt mật khẩu mới thành công.' };
   }
 
-  async getAccount(userId: string): Promise<AccountResponse> {
+  async completeInternalAccountSetup(dto: InternalAccountSetupDto): Promise<ActionResult> {
+    if (dto.password !== dto.passwordConfirmation) {
+      throw new BadRequestException(
+        apiErrorPayload(ErrorCode.VALIDATION_ERROR, 'Dữ liệu đầu vào không hợp lệ.', [
+          { field: 'passwordConfirmation', message: 'Mật khẩu xác nhận không khớp.' },
+        ]),
+      );
+    }
+
+    const now = new Date();
+    const record = await this.prisma.authToken.findUnique({
+      where: { tokenHash: this.hashToken(dto.token) },
+      select: {
+        id: true,
+        userId: true,
+        type: true,
+        usedAt: true,
+        revokedAt: true,
+        expiresAt: true,
+        user: {
+          select: {
+            role: true,
+            status: true,
+            emailVerifiedAt: true,
+            passwordHash: true,
+          },
+        },
+      },
+    });
+    if (
+      record?.type !== AuthTokenType.SET_PASSWORD ||
+      record.usedAt ||
+      record.revokedAt ||
+      record.expiresAt <= now ||
+      !record.user ||
+      record.user.role === UserRole.CUSTOMER ||
+      record.user.status !== UserStatus.ACTIVE ||
+      record.user.emailVerifiedAt !== null ||
+      record.user.passwordHash !== null
+    ) {
+      throw new BadRequestException(
+        apiErrorPayload(ErrorCode.BAD_REQUEST, 'Liên kết mời không hợp lệ hoặc đã hết hạn.'),
+      );
+    }
+
+    const passwordHash = await this.hashPassword(dto.password);
+    await this.prisma.$transaction(async (tx) => {
+      const consumed = await tx.authToken.updateMany({
+        where: {
+          id: record.id,
+          type: AuthTokenType.SET_PASSWORD,
+          usedAt: null,
+          revokedAt: null,
+          expiresAt: { gt: now },
+        },
+        data: { usedAt: now },
+      });
+      if (!consumed.count) {
+        throw new BadRequestException(
+          apiErrorPayload(ErrorCode.BAD_REQUEST, 'Liên kết mời không hợp lệ hoặc đã hết hạn.'),
+        );
+      }
+
+      const updated = await tx.user.updateMany({
+        where: {
+          id: record.userId,
+          role: { in: [UserRole.STAFF, UserRole.ADMIN] },
+          status: UserStatus.ACTIVE,
+          emailVerifiedAt: null,
+          passwordHash: null,
+        },
+        data: { passwordHash, emailVerifiedAt: now, version: { increment: 1 } },
+      });
+      if (!updated.count) {
+        throw new BadRequestException(
+          apiErrorPayload(ErrorCode.BAD_REQUEST, 'Liên kết mời không hợp lệ hoặc đã hết hạn.'),
+        );
+      }
+
+      await tx.authToken.updateMany({
+        where: {
+          userId: record.userId,
+          type: AuthTokenType.SET_PASSWORD,
+          id: { not: record.id },
+          usedAt: null,
+          revokedAt: null,
+        },
+        data: { revokedAt: now },
+      });
+      await tx.authSession.updateMany({
+        where: { userId: record.userId, revokedAt: null },
+        data: { revokedAt: now },
+      });
+      await tx.auditLog.create({
+        data: {
+          actorId: record.userId,
+          action: 'INTERNAL_ACCOUNT_SETUP',
+          entityType: 'User',
+          entityId: String(record.userId),
+        },
+      });
+    });
+
+    return {
+      status: 'COMPLETED',
+      message: 'Thiết lập mật khẩu thành công. Bạn có thể đăng nhập.',
+    };
+  }
+
+  async getAccount(userId: string): Promise<AccountDetailResponse> {
     const numericUserId = this.parseUserId(userId);
     if (numericUserId === null) {
       throw new NotFoundException(
         apiErrorPayload(ErrorCode.NOT_FOUND, 'Không tìm thấy tài khoản.'),
       );
     }
-    const user = await this.prisma.user.findUnique({ where: { id: numericUserId } });
+    const user = await this.prisma.user.findUnique({
+      where: { id: numericUserId },
+      include: { memberProfile: { select: { dateOfBirth: true } } },
+    });
     if (!user) {
       throw new NotFoundException(
         apiErrorPayload(ErrorCode.NOT_FOUND, 'Không tìm thấy tài khoản.'),
       );
     }
-    return this.toAccount(user);
+    return {
+      ...this.toAccount(user),
+      dateOfBirth: user.memberProfile?.dateOfBirth?.toISOString().slice(0, 10) ?? null,
+    };
   }
 
   toAccount(user: User): AccountResponse {

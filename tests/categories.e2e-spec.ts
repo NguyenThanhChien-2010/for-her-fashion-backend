@@ -957,21 +957,20 @@ describe('BE-02 Categories HTTP E2E', () => {
   // TEST 14 - ADMIN DELETE SUCCESS
   // ========================================
 
-  it('STAFF DELETE unlinked category returns 204 and records actor', async () => {
+  it('STAFF không được xóa danh mục, kể cả danh mục không liên kết', async () => {
     const result = await request(app.getHttpServer())
       .delete('/api/v1/admin/categories/4')
       .set('Authorization', staffToken)
       .set('If-Match', '"1"')
-      .expect(HttpStatus.NO_CONTENT);
-    expect(result.text).toBe('');
-    expect(rows.has(4)).toBe(false);
-    expect(db.auditLog.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({ actorId: 2, action: 'CATEGORY_DELETE', entityId: '4' }),
-    });
+      .expect(HttpStatus.FORBIDDEN);
+    expect(result.body.error.code).toBe('FORBIDDEN');
+    expect(rows.has(4)).toBe(true);
+    expect(db.category.deleteMany).not.toHaveBeenCalled();
+    expect(db.auditLog.create).not.toHaveBeenCalled();
   });
 
   it.each(['children', 'products', 'stale'])(
-    'STAFF DELETE with %s returns 409 without mutation',
+    'STAFF cannot delete a category with %s state',
     async (reason) => {
       const id = reason === 'children' ? 2 : 4;
       if (reason === 'products') db.product.count.mockResolvedValue(1);
@@ -980,8 +979,8 @@ describe('BE-02 Categories HTTP E2E', () => {
         .delete('/api/v1/admin/categories/' + id)
         .set('Authorization', staffToken)
         .set('If-Match', version)
-        .expect(HttpStatus.CONFLICT);
-      expect(response.body.error.code).toBe('CONFLICT');
+        .expect(HttpStatus.FORBIDDEN);
+      expect(response.body.error.code).toBe('FORBIDDEN');
       expect(rows.has(id)).toBe(true);
       expect(db.category.deleteMany).not.toHaveBeenCalled();
       expect(db.auditLog.create).not.toHaveBeenCalled();

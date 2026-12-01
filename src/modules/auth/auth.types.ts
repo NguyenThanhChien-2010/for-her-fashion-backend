@@ -31,6 +31,10 @@ export interface AccountResponse {
   version: number;
 }
 
+export interface AccountDetailResponse extends AccountResponse {
+  dateOfBirth: string | null;
+}
+
 export type ActionResultStatus = 'ACCEPTED' | 'COMPLETED' | 'PENDING_VERIFICATION';
 
 export interface ActionResult {

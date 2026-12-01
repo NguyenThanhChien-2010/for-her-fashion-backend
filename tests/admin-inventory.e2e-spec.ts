@@ -31,6 +31,10 @@ const makeVariant = (
 ) => ({
   id: 1,
   sku: 'M03-RED-M',
+  sizeCode: 'S',
+  colorDisplayLabel: null,
+  product: { name: 'Áo dài Mộc Tâm' },
+  color: { name: 'Đỏ' },
   inventory: makeInventory(),
   ...overrides,
 });
@@ -119,6 +123,9 @@ describe('BE-02 M03 Admin Inventory HTTP E2E', () => {
         _sum: {
           delta: -2,
         },
+        _count: {
+          _all: 1,
+        },
       },
     ]);
   });
@@ -143,8 +150,12 @@ describe('BE-02 M03 Admin Inventory HTTP E2E', () => {
             {
               variantId: '1',
               sku: 'M03-RED-M',
+              productName: 'Áo dài Mộc Tâm',
+              colorName: 'Đỏ',
+              sizeCode: 'S',
               availableQuantity: 8,
               sourceQuantity: 10,
+              pendingEffectCount: 1,
               pendingDelta: -2,
               syncStatus: 'PENDING',
               lastConfirmedAt:
@@ -294,6 +305,52 @@ describe('BE-02 M03 Admin Inventory HTTP E2E', () => {
       });
   });
 
+  it('LIST: filters stock, sync state and confirmed date range', async () => {
+    await getAs('test-admin', {
+      stockStatus: 'OUT_OF_STOCK',
+      syncStatus: 'PENDING',
+      lastConfirmedFrom: '2026-11-26',
+      lastConfirmedTo: '2026-11-27',
+    }).expect(200);
+
+    expect(tx.productVariant.count).toHaveBeenCalledWith({
+      where: {
+        AND: [
+          {
+            OR: [
+              {
+                inventory: {
+                  is: { quantity: { lte: 0 } },
+                },
+              },
+              { inventory: { is: null } },
+            ],
+          },
+          {
+            OR: [
+              {
+                inventory: {
+                  is: { syncStatus: SyncState.PENDING },
+                },
+              },
+              { inventory: { is: null } },
+            ],
+          },
+          {
+            inventory: {
+              is: {
+                lastConfirmedAt: {
+                  gte: new Date('2026-11-26T00:00:00.000Z'),
+                  lt: new Date('2026-11-28T00:00:00.000Z'),
+                },
+              },
+            },
+          },
+        ],
+      },
+    });
+  });
+
   // ==========================================
   // 3. PAGINATION
   // ==========================================
@@ -391,8 +448,12 @@ describe('BE-02 M03 Admin Inventory HTTP E2E', () => {
       {
         variantId: '1',
         sku: 'M03-RED-M',
+        productName: 'Áo dài Mộc Tâm',
+        colorName: 'Đỏ',
+        sizeCode: 'S',
         availableQuantity: 0,
         sourceQuantity: null,
+        pendingEffectCount: 0,
         pendingDelta: 0,
         syncStatus: 'PENDING',
         lastConfirmedAt: null,
@@ -428,11 +489,17 @@ describe('BE-02 M03 Admin Inventory HTTP E2E', () => {
         _sum: {
           delta: -2,
         },
+        _count: {
+          _all: 1,
+        },
       },
       {
         variantId: 2,
         _sum: {
           delta: 2,
+        },
+        _count: {
+          _all: 2,
         },
       },
     ]);
@@ -445,12 +512,14 @@ describe('BE-02 M03 Admin Inventory HTTP E2E', () => {
         variantId: '1',
         availableQuantity: 8,
         sourceQuantity: 10,
+        pendingEffectCount: 1,
         pendingDelta: -2,
       }),
       expect.objectContaining({
         variantId: '2',
         availableQuantity: 12,
         sourceQuantity: 10,
+        pendingEffectCount: 2,
         pendingDelta: 2,
       }),
     ]);
@@ -476,6 +545,9 @@ describe('BE-02 M03 Admin Inventory HTTP E2E', () => {
         _sum: {
           delta: true,
         },
+        _count: {
+          _all: true,
+        },
       });
   });
 
@@ -490,6 +562,10 @@ describe('BE-02 M03 Admin Inventory HTTP E2E', () => {
     'page=0',
     'limit=101',
     'limit=1e2',
+    'stockStatus=NOTHING',
+    'syncStatus=SYNCED',
+    'lastConfirmedFrom=2026-02-30',
+    'lastConfirmedFrom=2026-11-27&lastConfirmedTo=2026-11-26',
     'unsupported=true',
     'page=1&page=2',
   ])(

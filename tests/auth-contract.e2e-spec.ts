@@ -14,7 +14,6 @@ import { validationExceptionFactory } from '../src/common/errors/api-error';
 const ACCESS_SECRET = 'test-access-secret-with-at-least-32-chars';
 const REFRESH_SECRET = 'test-refresh-secret-with-at-least-32-chars';
 const SAMPLE_LOGIN_CREDENTIAL = 'MatKhauMinhHoa!2026';
-const SAMPLE_INTERNAL_CREDENTIAL = 'MatKhauNoiBo!2026';
 
 function userRow(overrides: Record<string, unknown> = {}) {
   return {
@@ -225,6 +224,7 @@ describe('M01 + Shared HTTP contract', () => {
         fullName: 'Nguyễn An',
         email: 'khach@example.com',
         phone: '0901234567',
+        dateOfBirth: null,
         role: 'CUSTOMER',
         status: 'ACTIVE',
         emailVerified: true,
@@ -344,7 +344,7 @@ describe('M01 + Shared HTTP contract', () => {
       .send({
         fullName: 'Nhân viên mới',
         email: 'new@example.com',
-        password: SAMPLE_INTERNAL_CREDENTIAL,
+        phone: '0901234567',
         role: 'STAFF',
       })
       .expect(400);
@@ -362,6 +362,8 @@ describe('M01 + Shared HTTP contract', () => {
         id: 5,
         email: 'new@example.com',
         role: UserRole.STAFF,
+        passwordHash: null,
+        emailVerifiedAt: null,
         version: 1,
       }),
     );
@@ -373,11 +375,17 @@ describe('M01 + Shared HTTP contract', () => {
       .send({
         fullName: 'Nhân viên mới',
         email: 'new@example.com',
-        password: SAMPLE_INTERNAL_CREDENTIAL,
+        phone: '0901234567',
         role: 'STAFF',
       })
       .expect(201);
-    expect(result.body.data).toMatchObject({ id: '5', role: 'STAFF', status: 'ACTIVE', version: 1 });
+    expect(result.body.data).toMatchObject({
+      id: '5',
+      role: 'STAFF',
+      status: 'PENDING_VERIFICATION',
+      emailVerified: false,
+      version: 1,
+    });
   });
 
   it('POST /uploads returns the Upload schema for a JPG file', async () => {

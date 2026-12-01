@@ -29,7 +29,7 @@ import { ProductVariantsService } from './product-variants.service';
 
 @ApiTags('M02')
 @ApiBearerAuth()
-@Roles(UserRole.ADMIN)
+@Roles(UserRole.ADMIN, UserRole.STAFF)
 @Controller('admin/products/:productId/variants')
 export class AdminProductVariantsController {
   constructor(

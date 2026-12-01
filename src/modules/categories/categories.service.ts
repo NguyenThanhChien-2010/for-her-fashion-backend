@@ -10,7 +10,10 @@ import {
 import { Category, Prisma, UserRole } from '@prisma/client';
 
 import { PrismaService } from '../prisma/prisma.service';
-import { IdempotencyService } from '../../common/services/idempotency.service';
+import {
+  hashIdempotencyRequest,
+  IdempotencyService,
+} from '../../common/services/idempotency.service';
 import {
   apiErrorPayload,
   ErrorCode,
@@ -195,6 +198,12 @@ export class CategoriesService {
             data: response as unknown as Prisma.JsonObject,
           };
         },
+        hashIdempotencyRequest({
+          name,
+          slug,
+          parentId,
+          isVisible: dto.isVisible,
+        }),
       );
 
       return result as unknown as CategoryResponse;
@@ -454,8 +463,7 @@ export class CategoriesService {
     ifMatch: string | undefined,
     requester: CategoryRequester,
   ): Promise<void> {
-    // ADM-07: ADMIN và STAFF được xóa danh mục không còn ràng buộc.
-    this.assertManagementRole(requester);
+    this.assertAdmin(requester);
 
     const id = this.parseCategoryId(categoryId);
 
@@ -518,11 +526,18 @@ export class CategoriesService {
             );
           }
 
+          if (category.sizeChartId !== null) {
+            throw this.conflict(
+              'Không thể xóa danh mục đang được bảng số đo tham chiếu.',
+            );
+          }
+
           // Xóa có kiểm tra version.
           const deleted = await tx.category.deleteMany({
             where: {
               id,
               version: expectedVersion,
+              sizeChartId: null,
             },
           });
 
@@ -576,11 +591,21 @@ export class CategoriesService {
   ): Promise<PaginatedCategories> {
     const page = query.page ?? 1;
     const limit = query.limit ?? 20;
+    const skip = (page - 1) * limit;
+
+    if (!Number.isSafeInteger(skip)) {
+      throw new BadRequestException(
+        apiErrorPayload(
+          ErrorCode.VALIDATION_ERROR,
+          'Phân trang không hợp lệ.',
+        ),
+      );
+    }
 
     const [categories, total] = await Promise.all([
       this.prisma.category.findMany({
         where,
-        skip: (page - 1) * limit,
+        skip,
         take: limit,
         orderBy: [
           {
@@ -688,6 +713,17 @@ export class CategoriesService {
         apiErrorPayload(
           ErrorCode.FORBIDDEN,
           'Bạn không có quyền quản lý danh mục.',
+        ),
+      );
+    }
+  }
+
+  private assertAdmin(requester: CategoryRequester): void {
+    if (requester.role !== UserRole.ADMIN) {
+      throw new ForbiddenException(
+        apiErrorPayload(
+          ErrorCode.FORBIDDEN,
+          'Chỉ ADMIN được xóa danh mục.',
         ),
       );
     }

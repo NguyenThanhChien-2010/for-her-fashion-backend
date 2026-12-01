@@ -9,6 +9,8 @@ import {
   ValidateIf,
 } from 'class-validator';
 
+import { POSITIVE_INT32_ID_PATTERN } from '../../../common/validators/positive-int32-id';
+
 export class CategoryCreateDto {
   @ApiProperty({ example: 'Áo dài', maxLength: 150 })
   @IsString()
@@ -25,11 +27,12 @@ export class CategoryCreateDto {
   @ApiPropertyOptional({
     example: '1',
     nullable: true,
-    description: 'ID danh mục cha',
+    description: 'ID danh mục cha dạng chuỗi Int32 dương.',
+    pattern: POSITIVE_INT32_ID_PATTERN.source,
   })
   @ValidateIf((_object, value: unknown) => value != null)
   @IsString()
-  @Matches(/^[1-9][0-9]*$/)
+  @Matches(POSITIVE_INT32_ID_PATTERN)
   parentId?: string | null;
 
   @ApiProperty({ example: true })

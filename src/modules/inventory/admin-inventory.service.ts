@@ -19,6 +19,10 @@ import { PrismaService } from '../prisma/prisma.service';
 export interface AdminInventoryQuery {
   q?: string;
   variantId?: string;
+  stockStatus?: string;
+  syncStatus?: string;
+  lastConfirmedFrom?: string;
+  lastConfirmedTo?: string;
   page?: string;
   limit?: string;
 }
@@ -26,8 +30,12 @@ export interface AdminInventoryQuery {
 export interface AdminInventoryItem {
   variantId: string;
   sku: string;
+  productName: string;
+  colorName: string;
+  sizeCode: string;
   availableQuantity: number;
   sourceQuantity: number | null;
+  pendingEffectCount: number;
   pendingDelta: number;
   syncStatus: SyncState;
   lastConfirmedAt: string | null;
@@ -114,12 +122,68 @@ export class AdminInventoryService {
       : undefined;
   }
 
+  private parseEnum<T extends string>(
+    value: string | undefined,
+    field: string,
+    allowed: readonly T[],
+  ): T | undefined {
+    if (value === undefined) {
+      return undefined;
+    }
+
+    if (
+      typeof value !== 'string' ||
+      !allowed.includes(value as T)
+    ) {
+      throw this.badRequest(
+        `${field} không hợp lệ.`,
+      );
+    }
+
+    return value as T;
+  }
+
+  private parseCalendarDate(
+    value: string | undefined,
+    field: string,
+  ): Date | undefined {
+    if (value === undefined) {
+      return undefined;
+    }
+
+    if (
+      typeof value !== 'string' ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(value)
+    ) {
+      throw this.badRequest(
+        `${field} phải có định dạng YYYY-MM-DD.`,
+      );
+    }
+
+    const date = new Date(`${value}T00:00:00.000Z`);
+
+    if (
+      Number.isNaN(date.getTime()) ||
+      date.toISOString().slice(0, 10) !== value
+    ) {
+      throw this.badRequest(
+        `${field} không phải ngày hợp lệ.`,
+      );
+    }
+
+    return date;
+  }
+
   async findAll(
     query: AdminInventoryQuery = {},
   ): Promise<AdminInventoryListResponse> {
     const allowedKeys = [
       'q',
       'variantId',
+      'stockStatus',
+      'syncStatus',
+      'lastConfirmedFrom',
+      'lastConfirmedTo',
       'page',
       'limit',
     ];
@@ -161,6 +225,34 @@ export class AdminInventoryService {
           );
 
     const keyword = this.parseKeyword(query.q);
+    const stockStatus = this.parseEnum(
+      query.stockStatus,
+      'stockStatus',
+      ['IN_STOCK', 'OUT_OF_STOCK'] as const,
+    );
+    const syncStatus = this.parseEnum(
+      query.syncStatus,
+      'syncStatus',
+      Object.values(SyncState),
+    );
+    const lastConfirmedFrom = this.parseCalendarDate(
+      query.lastConfirmedFrom,
+      'lastConfirmedFrom',
+    );
+    const lastConfirmedTo = this.parseCalendarDate(
+      query.lastConfirmedTo,
+      'lastConfirmedTo',
+    );
+
+    if (
+      lastConfirmedFrom !== undefined &&
+      lastConfirmedTo !== undefined &&
+      lastConfirmedFrom > lastConfirmedTo
+    ) {
+      throw this.badRequest(
+        'lastConfirmedFrom không được sau lastConfirmedTo.',
+      );
+    }
 
     const offset = (page - 1) * limit;
 
@@ -207,6 +299,73 @@ export class AdminInventoryService {
       ];
     }
 
+    const additionalFilters: Prisma.ProductVariantWhereInput[] = [];
+
+    if (stockStatus === 'IN_STOCK') {
+      additionalFilters.push({
+        inventory: {
+          is: {
+            quantity: { gt: 0 },
+          },
+        },
+      });
+    } else if (stockStatus === 'OUT_OF_STOCK') {
+      additionalFilters.push({
+        OR: [
+          {
+            inventory: {
+              is: {
+                quantity: { lte: 0 },
+              },
+            },
+          },
+          { inventory: { is: null } },
+        ],
+      });
+    }
+
+    if (syncStatus !== undefined) {
+      additionalFilters.push({
+        OR: [
+          {
+            inventory: {
+              is: { syncStatus },
+            },
+          },
+          ...(syncStatus === SyncState.PENDING
+            ? [{ inventory: { is: null } }]
+            : []),
+        ],
+      });
+    }
+
+    if (
+      lastConfirmedFrom !== undefined ||
+      lastConfirmedTo !== undefined
+    ) {
+      const lastConfirmedAt: Prisma.DateTimeFilter = {};
+
+      if (lastConfirmedFrom !== undefined) {
+        lastConfirmedAt.gte = lastConfirmedFrom;
+      }
+
+      if (lastConfirmedTo !== undefined) {
+        lastConfirmedAt.lt = new Date(
+          lastConfirmedTo.getTime() + 24 * 60 * 60 * 1000,
+        );
+      }
+
+      additionalFilters.push({
+        inventory: {
+          is: { lastConfirmedAt },
+        },
+      });
+    }
+
+    if (additionalFilters.length > 0) {
+      where.AND = additionalFilters;
+    }
+
     return this.prisma.$transaction(
       async (tx) => {
         const total =
@@ -225,6 +384,18 @@ export class AdminInventoryService {
             select: {
               id: true,
               sku: true,
+              sizeCode: true,
+              colorDisplayLabel: true,
+              product: {
+                select: {
+                  name: true,
+                },
+              },
+              color: {
+                select: {
+                  name: true,
+                },
+              },
               inventory: {
                 select: {
                   quantity: true,
@@ -271,12 +442,18 @@ export class AdminInventoryService {
             _sum: {
               delta: true,
             },
+          _count: {
+            _all: true,
+          },
           });
 
-        const pendingDeltaByVariant = new Map(
+        const pendingByVariant = new Map(
           pendingEffects.map((effect) => [
             effect.variantId,
-            effect._sum.delta ?? 0,
+            {
+              delta: effect._sum.delta ?? 0,
+              count: effect._count?._all ?? 0,
+            },
           ]),
         );
 
@@ -284,10 +461,13 @@ export class AdminInventoryService {
           variants.map((variant) => {
             const inventory = variant.inventory;
 
-            const pendingDelta =
-              pendingDeltaByVariant.get(
-                variant.id,
-              ) ?? 0;
+            const pendingEffect =
+              pendingByVariant.get(variant.id) ?? {
+                delta: 0,
+                count: 0,
+              };
+
+            const pendingDelta = pendingEffect.delta;
 
             const sourceQuantity =
               inventory?.sourceQuantity ?? null;
@@ -316,6 +496,11 @@ export class AdminInventoryService {
             return {
               variantId: String(variant.id),
               sku: variant.sku,
+              productName: variant.product.name,
+              colorName:
+                variant.colorDisplayLabel ??
+                variant.color.name,
+              sizeCode: variant.sizeCode,
 
               // Already includes pending effects.
               availableQuantity: Math.max(
@@ -324,6 +509,8 @@ export class AdminInventoryService {
               ),
 
               sourceQuantity,
+
+              pendingEffectCount: pendingEffect.count,
 
               pendingDelta,
 

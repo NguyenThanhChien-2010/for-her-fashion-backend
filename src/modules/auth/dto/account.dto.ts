@@ -1,7 +1,18 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsEmail, IsEnum, IsInt, IsOptional, IsString, Max, MaxLength, Min, MinLength, Matches } from 'class-validator';
-import { StrongPassword } from './password.decorator';
+import {
+  IsDateString,
+  IsEmail,
+  IsEnum,
+  IsInt,
+  IsOptional,
+  IsString,
+  Max,
+  MaxLength,
+  Min,
+  MinLength,
+  Matches,
+} from 'class-validator';
 
 export class AccountQueryDto {
   @ApiPropertyOptional({ description: 'Từ khóa tìm theo họ tên, email hoặc số điện thoại.', maxLength: 100 })
@@ -14,6 +25,32 @@ export class AccountQueryDto {
   @IsOptional()
   @IsEnum(['CUSTOMER', 'STAFF', 'ADMIN'])
   role?: 'CUSTOMER' | 'STAFF' | 'ADMIN';
+
+  @ApiPropertyOptional({
+    enum: ['PENDING_VERIFICATION', 'ACTIVE', 'LOCKED'],
+    description: 'Lọc theo trạng thái tài khoản hiển thị trong API.',
+  })
+  @IsOptional()
+  @IsEnum(['PENDING_VERIFICATION', 'ACTIVE', 'LOCKED'])
+  status?: 'PENDING_VERIFICATION' | 'ACTIVE' | 'LOCKED';
+
+  @ApiPropertyOptional({
+    description: 'Ngày tạo tài khoản từ, bao gồm cả ngày này theo giờ Việt Nam (UTC+07:00).',
+    format: 'date',
+    example: '2026-01-01',
+  })
+  @IsOptional()
+  @IsDateString({ strict: true })
+  createdFrom?: string;
+
+  @ApiPropertyOptional({
+    description: 'Ngày tạo tài khoản đến, bao gồm cả ngày này theo giờ Việt Nam (UTC+07:00).',
+    format: 'date',
+    example: '2026-12-31',
+  })
+  @IsOptional()
+  @IsDateString({ strict: true })
+  createdTo?: string;
 
   @ApiPropertyOptional({ description: 'Trang bắt đầu từ 1.', default: 1, minimum: 1 })
   @IsOptional()
@@ -80,14 +117,10 @@ export class InternalAccountCreateDto {
   @MaxLength(254)
   email!: string;
 
-  @ApiPropertyOptional({ example: '0901234567', pattern: String.raw`^\+?[0-9]{9,15}$` })
-  @IsOptional()
+  @ApiProperty({ example: '0901234567', pattern: String.raw`^\+?[0-9]{9,15}$` })
   @IsString()
   @Matches(/^\+?\d{9,15}$(?![\s\S])/, { message: 'Số điện thoại không đúng định dạng.' })
-  phone?: string;
-
-  @StrongPassword()
-  password!: string;
+  phone!: string;
 
   @ApiProperty({ enum: ['STAFF', 'ADMIN'], example: 'STAFF' })
   @IsEnum(['STAFF', 'ADMIN'])

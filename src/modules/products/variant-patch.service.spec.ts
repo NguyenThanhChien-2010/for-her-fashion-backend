@@ -114,15 +114,26 @@ describe('VariantPatchService', () => {
     });
   });
 
-  it('STAFF cannot modify variant status', async () => {
+  it('STAFF can hide a variant', async () => {
+    const { service, tx } = setup();
+
+    await service.update(
+      '10',
+      { version: 1, status: 'INACTIVE' },
+      staff,
+    );
+
+    expect(tx.productVariant.updateMany).toHaveBeenCalledWith({
+      where: { id: 10, version: 1 },
+      data: { version: { increment: 1 }, isActive: false },
+    });
+  });
+
+  it('STAFF cannot reactivate a variant', async () => {
     const { service, prisma } = setup();
 
     await expect(
-      service.update(
-        '10',
-        { version: 1, status: 'INACTIVE' },
-        staff,
-      ),
+      service.update('10', { version: 1, status: 'ACTIVE' }, staff),
     ).rejects.toMatchObject({ status: 403 });
 
     expect(prisma.$transaction).not.toHaveBeenCalled();

@@ -6,6 +6,9 @@ interface OpenApiContract {
   openapi: string;
   info: { title: string; version: string };
   paths: Record<string, unknown>;
+  components: {
+    schemas: Record<string, { properties?: Record<string, unknown> }>;
+  };
 }
 
 describe('OpenAPI contract', () => {
@@ -16,5 +19,33 @@ describe('OpenAPI contract', () => {
     expect(contract.openapi).toBe('3.0.3');
     expect(contract.info.version).toBe('1.0.2');
     expect(Object.keys(contract.paths).length).toBeGreaterThan(0);
+  });
+
+  it('describes M03 inventory filters and the UI row fields', () => {
+    const inventoryPath = contract.paths['/admin/inventory'] as {
+      get?: {
+        parameters?: Array<{ name: string }>;
+      };
+    };
+    const parameterNames = (inventoryPath.get?.parameters ?? []).map(
+      (parameter) => parameter.name,
+    );
+
+    expect(parameterNames).toEqual(
+      expect.arrayContaining([
+        'stockStatus',
+        'syncStatus',
+        'lastConfirmedFrom',
+        'lastConfirmedTo',
+      ]),
+    );
+    expect(contract.components.schemas.Inventory.properties).toEqual(
+      expect.objectContaining({
+        productName: expect.any(Object),
+        colorName: expect.any(Object),
+        sizeCode: expect.any(Object),
+        pendingEffectCount: expect.any(Object),
+      }),
+    );
   });
 });

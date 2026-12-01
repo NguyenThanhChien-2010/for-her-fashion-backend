@@ -1,13 +1,20 @@
 
 import {
   applyDecorators,
+  Body,
   Controller,
   Get,
+  HttpCode,
+  HttpStatus,
+  Post,
   Query,
 } from '@nestjs/common';
 
 import {
   ApiBearerAuth,
+  ApiBody,
+  ApiCreatedResponse,
+  ApiHeader,
   ApiOkResponse,
   ApiOperation,
   ApiQuery,
@@ -21,10 +28,15 @@ import {
 import {
   Roles,
 } from '../../common/decorators/roles.decorator';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { IdempotencyKey } from '../../common/decorators/idempotency-key.decorator';
 
 import {
   ProductOptionsService,
 } from './product-options.service';
+import { ColorCreateDto } from './dto/color-create.dto';
+import { SizeCreateDto } from './dto/size-create.dto';
+import type { ProductRequester } from './products.service';
 
 // Shared method metadata; preserve the original decorator application order.
 function ApiProductOptionList(
@@ -54,6 +66,32 @@ export class AdminColorsController {
     private readonly optionsService: ProductOptionsService,
   ) {}
 
+  @Post()
+  @Roles(UserRole.ADMIN)
+  @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({
+    summary: 'Tạo màu chuẩn',
+    operationId: 'm02_post_admin_colors',
+  })
+  @ApiHeader({
+    name: 'Idempotency-Key',
+    required: true,
+    description: 'Khóa nghiệp vụ duy nhất, dài 16–128 ký tự.',
+  })
+  @ApiBody({ type: ColorCreateDto })
+  @ApiCreatedResponse({ description: 'Tạo màu thành công.' })
+  create(
+    @Body() dto: ColorCreateDto,
+    @IdempotencyKey() idempotencyKey: string,
+    @CurrentUser() requester: ProductRequester,
+  ) {
+    return this.optionsService.createColor(
+      dto,
+      idempotencyKey,
+      requester,
+    );
+  }
+
   @ApiProductOptionList(
     'Danh mục màu chuẩn để chọn biến thể',
     'm02_get_admin_colors',
@@ -82,6 +120,30 @@ export class AdminSizesController {
   constructor(
     private readonly optionsService: ProductOptionsService,
   ) {}
+
+  @Post()
+  @Roles(UserRole.ADMIN, UserRole.STAFF)
+  @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({
+    summary: 'Tạo size chuẩn',
+    operationId: 'm02_post_admin_sizes',
+    description:
+      'ADMIN và STAFF tạo mã size mới để dùng cho biến thể SKU và bảng số đo.',
+  })
+  @ApiHeader({
+    name: 'Idempotency-Key',
+    required: true,
+    description: 'Khóa nghiệp vụ duy nhất, dài 16–128 ký tự.',
+  })
+  @ApiBody({ type: SizeCreateDto })
+  @ApiCreatedResponse({ description: 'Tạo size thành công.' })
+  create(
+    @Body() dto: SizeCreateDto,
+    @IdempotencyKey() idempotencyKey: string,
+    @CurrentUser() requester: ProductRequester,
+  ) {
+    return this.optionsService.createSize(dto, idempotencyKey, requester);
+  }
 
   @ApiProductOptionList(
     'Danh mục size và hậu tố chuẩn',

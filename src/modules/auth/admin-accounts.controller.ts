@@ -12,12 +12,15 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiHeader, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
 import { UserRole } from '@prisma/client';
+import { Throttle } from '@nestjs/throttler';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { AuthenticatedUser } from '../../common/decorators/current-user.decorator';
 import { IdempotencyKey } from '../../common/decorators/idempotency-key.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import {
   AccountDto,
+  AccountDetailDto,
+  ActionResultDto,
   ApiErrorResponses,
   ApiSuccessResponse,
   PaginatedAccountsDto,
@@ -59,7 +62,7 @@ export class AdminAccountsController {
   @ApiOperation({
     summary: 'Tạo tài khoản nội bộ',
     description:
-      'Admin tạo tài khoản STAFF/ADMIN; tài khoản dùng được ngay, không qua xác thực email.',
+      'Admin tạo tài khoản STAFF/ADMIN bằng họ tên, email, số điện thoại và vai trò. Hệ thống gửi liên kết một lần để nhân viên tự thiết lập mật khẩu; tài khoản chỉ đăng nhập được sau khi hoàn tất.',
   })
   @ApiSuccessResponse(201, AccountDto)
   @ApiErrorResponses(400, 401, 403, 409, 422, 429, 500)
@@ -71,6 +74,24 @@ export class AdminAccountsController {
     return this.adminAccounts.create(dto, idempotencyKey, { id: String(user.id) });
   }
 
+  @Post(':accountId/invitations/resend')
+  @Roles(UserRole.ADMIN)
+  @HttpCode(HttpStatus.ACCEPTED)
+  @Throttle({ default: { limit: 3, ttl: 60_000 } })
+  @ApiOperation({
+    summary: 'Gửi lại lời mời thiết lập mật khẩu',
+    description: 'Chỉ gửi cho tài khoản nội bộ đang chờ thiết lập; liên kết cũ bị thu hồi.',
+  })
+  @ApiParam({ name: 'accountId', description: 'ID tài khoản nội bộ dạng chuỗi số.', example: '123' })
+  @ApiSuccessResponse(202, ActionResultDto)
+  @ApiErrorResponses(401, 403, 404, 429, 500)
+  resendInvitation(
+    @Param('accountId') accountId: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.adminAccounts.resendInvitation(accountId, String(user.id));
+  }
+
   // API: GET /admin/accounts/:accountId
   @Get(':accountId')
   @Roles(UserRole.ADMIN, UserRole.STAFF)
@@ -79,7 +100,7 @@ export class AdminAccountsController {
     description: 'Staff chỉ xem khách hàng; không trả mật khẩu/token.',
   })
   @ApiParam({ name: 'accountId', description: 'ID nội bộ dạng chuỗi số.', example: '123' })
-  @ApiSuccessResponse(200, AccountDto)
+  @ApiSuccessResponse(200, AccountDetailDto)
   @ApiErrorResponses(400, 401, 403, 404, 429, 500)
   findOne(@Param('accountId') accountId: string, @CurrentUser() user: AuthenticatedUser) {
     if (!/^[1-9]\d*$/.test(accountId)) {

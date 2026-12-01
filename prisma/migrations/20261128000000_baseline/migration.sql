@@ -21,6 +21,21 @@ CREATE TABLE `users` (
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
 -- CreateTable
+CREATE TABLE `user_addresses` (
+    `id` INTEGER NOT NULL AUTO_INCREMENT,
+    `userId` INTEGER NOT NULL,
+    `recipientName` VARCHAR(150) NOT NULL,
+    `phone` VARCHAR(20) NOT NULL,
+    `addressLine` VARCHAR(255) NOT NULL,
+    `isDefault` BOOLEAN NOT NULL DEFAULT false,
+    `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    `updatedAt` DATETIME(3) NOT NULL,
+
+    INDEX `user_addresses_userId_isDefault_idx`(`userId`, `isDefault`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
 CREATE TABLE `auth_tokens` (
     `revokedAt` DATETIME(3) NULL,
     `id` INTEGER NOT NULL AUTO_INCREMENT,
@@ -87,7 +102,7 @@ CREATE TABLE `products` (
     `baseCode` VARCHAR(40) NOT NULL,
     `description` TEXT NULL,
     `price` DECIMAL(12, 0) NOT NULL,
-    `status` ENUM('DRAFT', 'ACTIVE', 'HIDDEN') NOT NULL DEFAULT 'DRAFT',
+    `status` ENUM('DRAFT', 'ACTIVE', 'HIDDEN', 'DISCONTINUED') NOT NULL DEFAULT 'DRAFT',
     `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
     `updatedAt` DATETIME(3) NOT NULL,
 
@@ -108,6 +123,8 @@ CREATE TABLE `product_variants` (
     `sku` VARCHAR(80) NOT NULL,
     `price` DECIMAL(12, 0) NULL,
     `isActive` BOOLEAN NOT NULL DEFAULT true,
+    `colorDisplayLabel` VARCHAR(100) NULL,
+    `sizeDisplayLabel` VARCHAR(100) NULL,
 
     UNIQUE INDEX `product_variants_kiotvietVariantId_key`(`kiotvietVariantId`),
     UNIQUE INDEX `product_variants_sku_key`(`sku`),
@@ -781,6 +798,7 @@ CREATE TABLE `size_charts` (
     `id` INTEGER NOT NULL AUTO_INCREMENT,
     `name` VARCHAR(150) NOT NULL,
     `unit` VARCHAR(10) NOT NULL DEFAULT 'cm',
+    `instructions` TEXT NULL,
     `version` INTEGER NOT NULL DEFAULT 1,
     `isActive` BOOLEAN NOT NULL DEFAULT true,
     `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
@@ -814,7 +832,7 @@ CREATE TABLE `inventory_adjustments` (
     `variantId` INTEGER NOT NULL,
     `expectedVersion` INTEGER NOT NULL,
     `requestedQuantity` INTEGER NOT NULL,
-    `reason` VARCHAR(500) NOT NULL,
+    `reason` VARCHAR(2000) NOT NULL,
     `actorId` INTEGER NOT NULL,
     `status` ENUM('PENDING', 'CONFIRMED', 'NEEDS_RECONCILIATION') NOT NULL DEFAULT 'PENDING',
     `operationKey` VARCHAR(191) NOT NULL,
@@ -1079,6 +1097,9 @@ CREATE TABLE `notification_template_versions` (
     UNIQUE INDEX `notification_template_versions_templateId_version_key`(`templateId`, `version`),
     PRIMARY KEY (`id`)
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- AddForeignKey
+ALTER TABLE `user_addresses` ADD CONSTRAINT `user_addresses_userId_fkey` FOREIGN KEY (`userId`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE `auth_tokens` ADD CONSTRAINT `auth_tokens_userId_fkey` FOREIGN KEY (`userId`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;

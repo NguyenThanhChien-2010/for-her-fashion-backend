@@ -175,10 +175,30 @@ describe('BE-02 M02 Variant PATCH HTTP E2E', () => {
     });
   });
 
-  it('STAFF cannot change status - 403', async () => {
+  it('STAFF can deactivate a variant - 200', async () => {
     const res = await patchAs('test-staff', {
       version: 1,
       status: 'INACTIVE',
+    });
+
+    expect(res.status).toBe(200);
+    expect(res.body.data).toMatchObject({
+      status: 'INACTIVE',
+      version: 2,
+    });
+    expect(tx.productVariant.updateMany).toHaveBeenCalledWith({
+      where: { id: 10, version: 1 },
+      data: {
+        version: { increment: 1 },
+        isActive: false,
+      },
+    });
+  });
+
+  it('STAFF cannot activate a variant - 403', async () => {
+    const res = await patchAs('test-staff', {
+      version: 1,
+      status: 'ACTIVE',
     });
 
     expect(res.status).toBe(403);

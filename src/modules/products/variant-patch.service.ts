@@ -86,14 +86,11 @@ export class VariantPatchService {
       );
     }
 
-    if (
-      requester.role === UserRole.STAFF &&
-      hasStatus
-    ) {
+    if (requester.role === UserRole.STAFF && dto.status === 'ACTIVE') {
       throw new ForbiddenException(
         apiErrorPayload(
           ErrorCode.FORBIDDEN,
-          'STAFF không được cập nhật trạng thái biến thể.',
+          'STAFF chỉ được ẩn hoặc ngừng bán biến thể.',
         ),
       );
     }
