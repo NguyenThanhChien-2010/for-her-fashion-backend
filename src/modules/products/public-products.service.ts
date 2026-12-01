@@ -16,6 +16,7 @@ import {
   apiErrorPayload,
   ErrorCode,
 } from '../../common/errors/api-error';
+import { toPublicProductResponse } from './public-product.mapper';
 
 export interface PublicProductsQuery {
   [key: string]: unknown;
@@ -269,35 +270,6 @@ export class PublicProductsService {
   // RESPONSE FORMAT
   // ==========================================
 
-  private toResponse(
-    product: Prisma.ProductGetPayload<{
-      include: { images: true };
-    }>,
-  ) {
-    return {
-      id: String(product.id),
-      name: product.name,
-      slug: product.slug,
-      baseCode: product.baseCode,
-      categoryId: String(product.categoryId),
-      price: Number(product.price),
-
-      ...(product.description !== null
-        ? {
-            description: product.description,
-          }
-        : {}),
-
-      status: product.status,
-
-      imageFileIds: product.images.map(
-        (image) => String(image.fileId),
-      ),
-
-      version: product.version,
-    };
-  }
-
   // ==========================================
   // GET /api/v1/products
   // ==========================================
@@ -510,7 +482,7 @@ export class PublicProductsService {
 
     const items = ids.flatMap((id) => {
       const product = byId.get(id);
-      return product ? [this.toResponse(product)] : [];
+      return product ? [toPublicProductResponse(product)] : [];
     });
 
     return {
@@ -821,7 +793,7 @@ export class PublicProductsService {
 
     return {
       items: products.map(
-        (product) => this.toResponse(product),
+        (product) => toPublicProductResponse(product),
       ),
 
       pagination: {
@@ -873,6 +845,6 @@ export class PublicProductsService {
       );
     }
 
-    return this.toResponse(product);
+    return toPublicProductResponse(product);
   }
 }

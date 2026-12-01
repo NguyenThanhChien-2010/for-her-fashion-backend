@@ -37,6 +37,9 @@ interface TestProduct {
   baseCode: string;
   description: string | null;
   price: Prisma.Decimal;
+  discountPercent: number;
+  isNew: boolean;
+  isBestSeller: boolean;
   status: ProductStatus;
   version: number;
   sizeChartId: number | null;
@@ -99,6 +102,9 @@ function productFixture(
     baseCode: 'ASM-BE02-001',
     description: 'Mô tả ban đầu',
     price: new Prisma.Decimal(350000),
+    discountPercent: 0,
+    isNew: false,
+    isBestSeller: false,
     status: ProductStatus.ACTIVE,
     version: 2,
     sizeChartId: null,
@@ -224,6 +230,9 @@ const db = {
           baseCode: string;
           categoryId: number;
           price: Prisma.Decimal;
+          discountPercent: number;
+          isNew: boolean;
+          isBestSeller: boolean;
           description: string | null;
           status: ProductStatus;
           images?: {
@@ -653,8 +662,8 @@ describe('BE-02 Products HTTP E2E', () => {
     });
   });
 
-  it('STAFF không được tạo Product, trả 403', async () => {
-    await request(app.getHttpServer())
+  it('STAFF tạo Product, trả 201 và ghi AuditLog', async () => {
+    const res = await request(app.getHttpServer())
       .post('/api/v1/admin/products')
       .set('Authorization', staffToken)
       .set(
@@ -662,9 +671,19 @@ describe('BE-02 Products HTTP E2E', () => {
         'be02-products-e2e-create-0002',
       )
       .send(createBody)
-      .expect(HttpStatus.FORBIDDEN);
+      .expect(HttpStatus.CREATED);
 
-    expect(db.product.create).not.toHaveBeenCalled();
+    expect(res.body.data).toMatchObject({
+      id: '2',
+      slug: createBody.slug,
+      version: 1,
+    });
+    expect(db.auditLog.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        action: 'PRODUCT_CREATE',
+        actorId: 2,
+      }),
+    });
   });
 
   it('POST có trường không khai báo bị từ chối 400', async () => {
@@ -1017,6 +1036,7 @@ describe('BE-02 Products HTTP E2E', () => {
       where: {
         id: 1,
         version: 2,
+        sizeChartId: null,
       },
     });
 

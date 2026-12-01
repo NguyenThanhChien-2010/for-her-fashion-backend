@@ -140,19 +140,20 @@ describe('BE-02 ProductVariantsService', () => {
     });
   });
 
-  it('2. STAFF không được tạo SKU', async () => {
-    await expect(
-      service.create(
-        '3',
-        input,
-        'be02-variant-test-key-0002',
-        staff,
-      ),
-    ).rejects.toMatchObject({
-      status: 403,
+  it('2. STAFF được tạo SKU', async () => {
+    const result = await service.create(
+      '3',
+      input,
+      'be02-variant-test-key-0002',
+      staff,
+    );
+
+    expect(result).toMatchObject({
+      productId: '3',
+      sku: 'AD10005B02REDBE02M',
     });
 
-    expect(idempotency.execute).not.toHaveBeenCalled();
+    expect(tx.productVariant.create).toHaveBeenCalledTimes(1);
   });
 
   it('3. Product ID không hợp lệ trả 400', async () => {
@@ -242,10 +243,14 @@ describe('BE-02 ProductVariantsService', () => {
     });
   });
 
-  it('10. Tạo SKU không tự ý thay đổi tồn kho', async () => {
+  it('10. Tạo SKU khởi tạo bản ghi tồn mặc định trong cùng transaction', async () => {
     await createVariant();
 
-    expect(tx.inventory.create).not.toHaveBeenCalled();
+    expect(tx.inventory.create).toHaveBeenCalledWith({
+      data: {
+        variantId: 10,
+      },
+    });
     expect(tx.inventory.update).not.toHaveBeenCalled();
 
     expect(tx.auditLog.create).toHaveBeenCalledWith({

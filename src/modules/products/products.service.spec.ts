@@ -23,6 +23,9 @@ describe('BE-02 ProductsService', () => {
     baseCode: 'ASM-001',
     description: 'Sản phẩm kiểm thử',
     price: new Prisma.Decimal(350000),
+    discountPercent: 0,
+    isNew: false,
+    isBestSeller: false,
     status: 'ACTIVE',
     version: 2,
     images: [],
@@ -243,16 +246,22 @@ describe('BE-02 ProductsService', () => {
     });
   });
 
-  it('STAFF không được tạo sản phẩm', async () => {
-    await expect(
-      service.create(
-        createDto,
-        'be02-unit-product-create-0002',
-        staff,
-      ),
-    ).rejects.toBeInstanceOf(HttpException);
+  it('STAFF được tạo sản phẩm với giá ban đầu', async () => {
+    const result = await service.create(
+      createDto,
+      'be02-unit-product-create-0002',
+      staff,
+    );
 
-    expect(tx.product.create).not.toHaveBeenCalled();
+    expect(result.price).toBe(350000);
+    expect(tx.product.create).toHaveBeenCalledTimes(1);
+    expect(tx.auditLog.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        actorId: 2,
+        action: 'PRODUCT_CREATE',
+        entityType: 'Product',
+      }),
+    });
   });
 
   it('Tạo sản phẩm trùng slug hoặc baseCode trả 409', async () => {
@@ -294,11 +303,13 @@ describe('BE-02 ProductsService', () => {
     ).not.toHaveBeenCalled();
   });
 
-  it('STAFF được sửa tên và mô tả', async () => {
+  it('STAFF được sửa nội dung, danh mục và ẩn sản phẩm', async () => {
     const dto = {
       version: 2,
       name: 'Áo sơ mi STAFF cập nhật',
       description: 'Mô tả mới',
+      categoryId: '5',
+      status: 'HIDDEN',
     } as ProductPatchDto;
 
     const result = await service.update(
@@ -320,6 +331,8 @@ describe('BE-02 ProductsService', () => {
         data: expect.objectContaining({
           name: 'Áo sơ mi STAFF cập nhật',
           description: 'Mô tả mới',
+          categoryId: 5,
+          status: 'HIDDEN',
         }),
       }),
     );
@@ -330,6 +343,18 @@ describe('BE-02 ProductsService', () => {
         action: 'PRODUCT_UPDATE',
       }),
     });
+  });
+
+  it('STAFF không được kích hoạt lại sản phẩm', async () => {
+    await expect(
+      service.update(
+        '1',
+        { version: 2, status: 'ACTIVE' } as ProductPatchDto,
+        staff,
+      ),
+    ).rejects.toMatchObject({ status: 403 });
+
+    expect(tx.product.updateMany).not.toHaveBeenCalled();
   });
 
   it('PATCH bằng version cũ trả 409', async () => {
@@ -643,6 +668,7 @@ describe('BE-02 ProductsService', () => {
       where: {
         id: 1,
         version: 2,
+        sizeChartId: null,
       },
     });
 

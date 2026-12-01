@@ -6,6 +6,7 @@ import {
 import {
   ArrayUnique,
   IsArray,
+  IsBoolean,
   IsIn,
   IsInt,
   IsOptional,
@@ -15,9 +16,13 @@ import {
   MaxLength,
   Min,
   MinLength,
+  ValidateNested,
+  ValidateIf,
 } from 'class-validator';
+import { Type } from 'class-transformer';
 
-const POSITIVE_ID_PATTERN = /^[1-9][0-9]*$/;
+import { POSITIVE_INT32_ID_PATTERN } from '../../../common/validators/positive-int32-id';
+import { ProductImageDto } from './product-image.dto';
 
 export const PRODUCT_API_STATUSES = [
   'ACTIVE',
@@ -58,10 +63,11 @@ export class ProductCreateDto {
 
   @ApiProperty({
     example: '2',
-    description: 'ID danh mục dạng chuỗi số nguyên dương.',
+    description: 'ID danh mục dạng chuỗi Int32 dương.',
+    pattern: POSITIVE_INT32_ID_PATTERN.source,
   })
   @IsString()
-  @Matches(POSITIVE_ID_PATTERN)
+  @Matches(POSITIVE_INT32_ID_PATTERN)
   categoryId!: string;
 
   @ApiProperty({
@@ -76,6 +82,37 @@ export class ProductCreateDto {
   price!: number;
 
   @ApiPropertyOptional({
+    example: 15,
+    default: 0,
+    minimum: 0,
+    maximum: 100,
+    description: 'Phần trăm ưu đãi do nhân viên cấu hình; 0 là không giảm.',
+  })
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsInt()
+  @Min(0)
+  @Max(100)
+  discountPercent?: number;
+
+  @ApiPropertyOptional({
+    example: true,
+    default: false,
+    description: 'Nhãn New do nhân viên gắn thủ công.',
+  })
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsBoolean()
+  isNew?: boolean;
+
+  @ApiPropertyOptional({
+    example: true,
+    default: false,
+    description: 'Nhãn Best Seller do nhân viên gắn thủ công.',
+  })
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsBoolean()
+  isBestSeller?: boolean;
+
+  @ApiPropertyOptional({
     example: 'Mô tả sản phẩm',
   })
   @IsOptional()
@@ -85,18 +122,38 @@ export class ProductCreateDto {
   @ApiPropertyOptional({
     type: [String],
     example: ['1', '2'],
-    description: 'Danh sách ID file ảnh đã upload.',
+    description:
+      'Tương thích ngược, không gắn ảnh với màu. Dùng images để gắn màu.',
+    items: { pattern: POSITIVE_INT32_ID_PATTERN.source },
+    deprecated: true,
   })
   @IsOptional()
   @IsArray()
   @ArrayUnique()
   @IsString({ each: true })
-  @Matches(POSITIVE_ID_PATTERN, { each: true })
+  @Matches(POSITIVE_INT32_ID_PATTERN, { each: true })
   imageFileIds?: string[];
+
+  @ApiPropertyOptional({
+    type: [ProductImageDto],
+    example: [
+      { fileId: '10', colorId: '2' },
+      { fileId: '11', colorId: '3' },
+    ],
+    description:
+      'Danh sách ảnh theo thứ tự hiển thị. Mỗi màu gắn tối đa 5 ảnh; không giới hạn tổng số ảnh của sản phẩm.',
+  })
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => ProductImageDto)
+  images?: ProductImageDto[];
 
   @ApiProperty({
     enum: PRODUCT_API_STATUSES,
     example: 'ACTIVE',
+    description:
+      'STAFF có thể chọn ACTIVE khi tạo để sản phẩm hiển thị ngay trên website.',
   })
   @IsIn(PRODUCT_API_STATUSES)
   status!: ProductApiStatus;

@@ -2,6 +2,7 @@ import { plainToInstance } from 'class-transformer';
 import { validateSync } from 'class-validator';
 import { RegisterDto } from './register.dto';
 import { ResetPasswordDto } from './reset-password.dto';
+import { InternalAccountSetupDto } from './internal-account-setup.dto';
 import { RefreshTokenDto } from './refresh-token.dto';
 import { TokenDto } from './token.dto';
 import { LoginDto } from './login.dto';
@@ -16,6 +17,8 @@ import {
 const registration = {
   email: 'user@example.com',
   fullName: 'Test User',
+  phone: '0901234567',
+  dateOfBirth: '1998-06-15',
   password: 'StrongPass@123',
   passwordConfirmation: 'StrongPass@123',
 };
@@ -52,6 +55,22 @@ describe('Auth DTO validation', () => {
     expect(validateSync(plainToInstance(RegisterDto, registration))).toEqual([]);
   });
 
+  it.each(['1998-02-30', '15/06/1998', '2020-6-5'])('rejects invalid registration dateOfBirth %j', (dateOfBirth) => {
+    expect(
+      validateSync(plainToInstance(RegisterDto, { ...registration, dateOfBirth })).some(
+        ({ property }) => property === 'dateOfBirth',
+      ),
+    ).toBe(true);
+  });
+
+  it.each(['abc', '090 123 4567', '123'])('rejects invalid registration phone %j', (phone) => {
+    expect(
+      validateSync(plainToInstance(RegisterDto, { ...registration, phone })).some(
+        ({ property }) => property === 'phone',
+      ),
+    ).toBe(true);
+  });
+
   it('rejects registration when password confirmation does not match', () => {
     const errors = validateSync(
       plainToInstance(RegisterDto, { ...registration, passwordConfirmation: 'DifferentPass@123' }),
@@ -70,6 +89,26 @@ describe('Auth DTO validation', () => {
       validateSync(plainToInstance(ResetPasswordDto, { token: 't', password: 'StrongPass@123' }))
         .length,
     ).toBeGreaterThan(0);
+  });
+
+  it('validates the password setup invitation request', () => {
+    expect(
+      validateSync(
+        plainToInstance(InternalAccountSetupDto, {
+          token: 'one-time-invitation-token',
+          password: 'StrongPass@123',
+          passwordConfirmation: 'StrongPass@123',
+        }),
+      ),
+    ).toEqual([]);
+    expect(
+      validateSync(
+        plainToInstance(InternalAccountSetupDto, {
+          token: 'one-time-invitation-token',
+          password: 'StrongPass@123',
+        }),
+      ).some(({ property }) => property === 'passwordConfirmation'),
+    ).toBe(true);
   });
 
   it('accepts identifier login with optional rememberMe', () => {
@@ -140,10 +179,21 @@ describe('Auth DTO validation', () => {
   });
 
   it('restricts internal account creation to STAFF and ADMIN', () => {
-    const base = { fullName: 'Nhân viên', email: 'staff@example.com', password: 'MatKhauNoiBo!2026' };
+    const base = {
+      fullName: 'Nhân viên',
+      email: 'staff@example.com',
+      phone: '0901234567',
+    };
     expect(validateSync(plainToInstance(InternalAccountCreateDto, { ...base, role: 'STAFF' }))).toEqual([]);
     expect(
       validateSync(plainToInstance(InternalAccountCreateDto, { ...base, role: 'CUSTOMER' })).length,
+    ).toBeGreaterThan(0);
+    const withoutPhone = {
+      fullName: base.fullName,
+      email: base.email,
+    };
+    expect(
+      validateSync(plainToInstance(InternalAccountCreateDto, { ...withoutPhone, role: 'STAFF' })).length,
     ).toBeGreaterThan(0);
   });
 });

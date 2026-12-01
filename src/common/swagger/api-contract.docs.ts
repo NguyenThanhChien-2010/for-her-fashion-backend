@@ -69,6 +69,33 @@ export class AccountDto {
   version!: number;
 }
 
+export class AccountDetailDto extends AccountDto {
+  @ApiProperty({
+    example: '1998-06-15',
+    format: 'date',
+    nullable: true,
+    description: 'Ngày sinh của khách hàng; null nếu chưa có hồ sơ ngày sinh.',
+  })
+  dateOfBirth!: string | null;
+}
+
+export class UserAddressDto {
+  @ApiProperty({ example: '123' })
+  id!: string;
+
+  @ApiProperty({ example: 'Nguyễn An' })
+  recipientName!: string;
+
+  @ApiProperty({ example: '0901234567' })
+  phone!: string;
+
+  @ApiProperty({ example: '12 Nguyễn Trãi, Phường Bến Thành, TP.HCM' })
+  addressLine!: string;
+
+  @ApiProperty({ example: true })
+  isDefault!: boolean;
+}
+
 export class AuthTokensDto {
   @ApiProperty({ example: 'access-token-example' })
   accessToken!: string;
@@ -153,6 +180,34 @@ export function ApiSuccessResponse(
   return applyDecorators(
     ApiExtraModels(...(model ? [model] : [])),
     ApiResponse(options),
+  );
+}
+
+export function ApiSuccessArrayResponse(
+  status: number,
+  model: Type<unknown>,
+  description = 'Xử lý thành công.',
+): MethodDecorator & ClassDecorator {
+  return applyDecorators(
+    ApiExtraModels(model),
+    ApiResponse({
+      status,
+      description,
+      headers: {
+        'X-Request-ID': {
+          description: 'Mã truy vết của request, dùng để đối chiếu log.',
+          schema: { type: 'string' },
+        },
+      },
+      schema: {
+        type: 'object',
+        properties: {
+          data: { type: 'array', items: { $ref: getSchemaPath(model) } },
+          traceId: { type: 'string', example: 'req-example-001' },
+        },
+        required: ['data', 'traceId'],
+      },
+    }),
   );
 }
 

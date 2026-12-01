@@ -1,24 +1,37 @@
 
 import {
   BadRequestException,
+  ConflictException,
+  ForbiddenException,
   Injectable,
 } from '@nestjs/common';
 
 import {
   Prisma,
+  UserRole,
 } from '@prisma/client';
 
 import { PrismaService } from '../prisma/prisma.service';
+import {
+  hashIdempotencyRequest,
+  IdempotencyService,
+} from '../../common/services/idempotency.service';
 
 import {
   apiErrorPayload,
   ErrorCode,
 } from '../../common/errors/api-error';
+import { ColorCreateDto } from './dto/color-create.dto';
+import { SizeCreateDto } from './dto/size-create.dto';
+import type { ProductRequester } from './products.service';
+
+const DEFAULT_COLOR_GROUP_NAME = 'Màu chuẩn';
 
 @Injectable()
 export class ProductOptionsService {
   constructor(
     private readonly prisma: PrismaService,
+    private readonly idempotency: IdempotencyService,
   ) {}
 
   private badRequest(message: string): BadRequestException {
@@ -28,6 +41,124 @@ export class ProductOptionsService {
         message,
       ),
     );
+  }
+
+  private conflict(message: string): ConflictException {
+    return new ConflictException(
+      apiErrorPayload(ErrorCode.CONFLICT, message),
+    );
+  }
+
+  async createColor(
+    dto: ColorCreateDto,
+    idempotencyKey: string,
+    requester: ProductRequester,
+  ) {
+    if (requester.role !== UserRole.ADMIN) {
+      throw new ForbiddenException(
+        apiErrorPayload(
+          ErrorCode.FORBIDDEN,
+          'Chỉ ADMIN được tạo màu chuẩn.',
+        ),
+      );
+    }
+
+    const name = dto.name.trim();
+    const skuSuffix = dto.skuSuffix.trim().toUpperCase();
+    const hex = dto.hex?.trim().toUpperCase() ?? null;
+    const actorId = Number(requester.id);
+
+    if (!name || name.length > 60) {
+      throw this.badRequest('Tên màu phải có từ 1 đến 60 ký tự.');
+    }
+
+    if (!/^[A-Z0-9]{1,10}$/.test(skuSuffix)) {
+      throw this.badRequest(
+        'Hậu tố SKU chỉ được chứa 1–10 chữ cái ASCII hoặc chữ số.',
+      );
+    }
+
+    if (hex !== null && !/^#[0-9A-F]{6}$/.test(hex)) {
+      throw this.badRequest('Mã màu phải có định dạng HEX #RRGGBB.');
+    }
+
+    if (
+      !Number.isSafeInteger(actorId) ||
+      actorId < 1 ||
+      actorId > 2147483647
+    ) {
+      throw this.badRequest('ID tài khoản không hợp lệ.');
+    }
+
+    try {
+      return await this.idempotency.execute(
+        String(actorId),
+        idempotencyKey,
+        'admin.colors.create',
+        async (tx) => {
+          const group = await tx.colorGroup.upsert({
+            where: { name: DEFAULT_COLOR_GROUP_NAME },
+            update: { name: DEFAULT_COLOR_GROUP_NAME },
+            create: { name: DEFAULT_COLOR_GROUP_NAME },
+            select: { id: true },
+          });
+
+          const color = await tx.color.create({
+            data: {
+              name,
+              skuSuffix,
+              hex,
+              groupId: group.id,
+            },
+            select: {
+              id: true,
+              name: true,
+              skuSuffix: true,
+              hex: true,
+              groupId: true,
+            },
+          });
+
+          const response = {
+            id: String(color.id),
+            name: color.name,
+            skuSuffix: color.skuSuffix,
+            hex: color.hex,
+            groupId: String(color.groupId),
+          };
+
+          await tx.auditLog.create({
+            data: {
+              actorId,
+              action: 'COLOR_CREATE',
+              entityType: 'Color',
+              entityId: String(color.id),
+              after: response as unknown as Prisma.JsonObject,
+            },
+          });
+
+          return {
+            statusCode: 201,
+            data: response as unknown as Prisma.JsonObject,
+          };
+        },
+        hashIdempotencyRequest({
+          name,
+          skuSuffix,
+          hex,
+          groupName: DEFAULT_COLOR_GROUP_NAME,
+        }),
+      );
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        throw this.conflict('Tên màu hoặc hậu tố SKU đã tồn tại.');
+      }
+
+      throw error;
+    }
   }
 
   private parsePageLimit(
@@ -108,6 +239,7 @@ export class ProductOptionsService {
           id: true,
           name: true,
           skuSuffix: true,
+          hex: true,
           groupId: true,
         },
       }),
@@ -120,6 +252,7 @@ export class ProductOptionsService {
         id: String(color.id),
         name: color.name,
         skuSuffix: color.skuSuffix,
+        hex: color.hex,
         groupId: String(color.groupId),
       })),
       pagination: {
@@ -176,5 +309,86 @@ export class ProductOptionsService {
         total,
       },
     };
+  }
+
+  async createSize(
+    dto: SizeCreateDto,
+    idempotencyKey: string,
+    requester: ProductRequester,
+  ) {
+    if (requester.role !== UserRole.ADMIN && requester.role !== UserRole.STAFF) {
+      throw new ForbiddenException(
+        apiErrorPayload(ErrorCode.FORBIDDEN, 'Chỉ ADMIN hoặc STAFF được tạo size.'),
+      );
+    }
+
+    const code = dto.code.trim().toUpperCase();
+    const name = dto.name.trim();
+    const skuSuffix = dto.skuSuffix.trim().toUpperCase();
+    const actorId = Number(requester.id);
+
+    if (!/^[A-Z0-9]{1,10}$/.test(code)) {
+      throw this.badRequest('Mã size chỉ được chứa 1–10 chữ cái ASCII hoặc chữ số.');
+    }
+    if (!name || name.length > 60) {
+      throw this.badRequest('Tên size phải có từ 1 đến 60 ký tự.');
+    }
+    if (!/^[A-Z0-9]{1,10}$/.test(skuSuffix)) {
+      throw this.badRequest('Hậu tố SKU chỉ được chứa 1–10 chữ cái ASCII hoặc chữ số.');
+    }
+    if (!Number.isSafeInteger(actorId) || actorId < 1 || actorId > 2147483647) {
+      throw this.badRequest('ID tài khoản không hợp lệ.');
+    }
+
+    try {
+      return await this.idempotency.execute(
+        String(actorId),
+        idempotencyKey,
+        'admin.sizes.create',
+        async (tx) => {
+          const maxSortOrder = await tx.size.aggregate({
+            _max: { sortOrder: true },
+          });
+          const sortOrder = (maxSortOrder._max.sortOrder ?? -1) + 1;
+          if (!Number.isSafeInteger(sortOrder) || sortOrder > 2147483647) {
+            throw this.badRequest('Không thể xác định thứ tự hiển thị cho size mới.');
+          }
+
+          const size = await tx.size.create({
+            data: { code, name, skuSuffix, sortOrder },
+            select: { code: true, name: true, skuSuffix: true },
+          });
+          const response = {
+            code: size.code,
+            label: size.name,
+            skuSuffix: size.skuSuffix,
+          };
+
+          await tx.auditLog.create({
+            data: {
+              actorId,
+              action: 'SIZE_CREATE',
+              entityType: 'Size',
+              entityId: size.code,
+              after: response as unknown as Prisma.JsonObject,
+            },
+          });
+
+          return {
+            statusCode: 201,
+            data: response as unknown as Prisma.JsonObject,
+          };
+        },
+        hashIdempotencyRequest({ code, name, skuSuffix }),
+      );
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        throw this.conflict('Mã size hoặc hậu tố SKU đã tồn tại.');
+      }
+      throw error;
+    }
   }
 }

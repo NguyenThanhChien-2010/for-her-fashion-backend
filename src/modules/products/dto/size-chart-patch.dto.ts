@@ -19,6 +19,7 @@ import {
   MinLength,
   ValidateNested,
 } from 'class-validator';
+import { POSITIVE_INT32_ID_PATTERN } from '../../../common/validators/positive-int32-id';
 
 import {
   SizeChartRowDto,
@@ -79,12 +80,13 @@ export class SizeChartPatchDto {
 
   @ApiPropertyOptional({
     description:
-      'ID sản phẩm hoặc danh mục áp dụng.',
+      'ID sản phẩm hoặc nhóm dạng chuỗi Int32 dương.',
     example: '3',
+    pattern: POSITIVE_INT32_ID_PATTERN.source,
   })
   @IsOptional()
   @IsString()
-  @Matches(/^[1-9][0-9]*$/)
+  @Matches(POSITIVE_INT32_ID_PATTERN)
   scopeId?: string;
 
   // ========================================

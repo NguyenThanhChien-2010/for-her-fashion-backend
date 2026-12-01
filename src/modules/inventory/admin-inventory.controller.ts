@@ -21,8 +21,10 @@ import {
 import { UserRole } from '@prisma/client';
 
 import { Roles } from '../../common/decorators/roles.decorator';
+import { ApiSuccessResponse } from '../../common/swagger/api-contract.docs';
 
 import { AdminInventoryService } from './admin-inventory.service';
+import { AdminInventoryListDto } from './dto/admin-inventory-response.dto';
 import { InventoryMovementService } from './inventory-movement.service';
 
 import type {
@@ -71,6 +73,50 @@ export class AdminInventoryController {
     description: 'ID biến thể dạng số nguyên dương.',
   })
   @ApiQuery({
+    name: 'stockStatus',
+    required: false,
+    schema: {
+      type: 'string',
+      enum: ['IN_STOCK', 'OUT_OF_STOCK'],
+    },
+    description:
+      'Lọc tồn bán: IN_STOCK hoặc OUT_OF_STOCK. Bỏ trống để lấy tất cả.',
+  })
+  @ApiQuery({
+    name: 'syncStatus',
+    required: false,
+    schema: {
+      type: 'string',
+      enum: [
+        'PENDING',
+        'CONFIRMED',
+        'NEEDS_RECONCILIATION',
+      ],
+    },
+    description:
+      'Lọc trạng thái đối chiếu. Bỏ trống để lấy tất cả.',
+  })
+  @ApiQuery({
+    name: 'lastConfirmedFrom',
+    required: false,
+    schema: {
+      type: 'string',
+      format: 'date',
+    },
+    description:
+      'Ngày đối chiếu gần nhất bắt đầu, bao gồm ngày này (UTC).',
+  })
+  @ApiQuery({
+    name: 'lastConfirmedTo',
+    required: false,
+    schema: {
+      type: 'string',
+      format: 'date',
+    },
+    description:
+      'Ngày đối chiếu gần nhất kết thúc, bao gồm ngày này (UTC).',
+  })
+  @ApiQuery({
     name: 'page',
     required: false,
     schema: {
@@ -91,9 +137,11 @@ export class AdminInventoryController {
     },
     description: 'Số bản ghi trên mỗi trang.',
   })
-  @ApiOkResponse({
-    description: 'Tra cứu tồn kho thành công.',
-  })
+  @ApiSuccessResponse(
+    200,
+    AdminInventoryListDto,
+    'Tra cứu tồn kho thành công.',
+  )
   @ApiBadRequestResponse({
     description: 'Tham số truy vấn không hợp lệ.',
   })

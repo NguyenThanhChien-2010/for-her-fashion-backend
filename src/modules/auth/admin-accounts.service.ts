@@ -5,16 +5,19 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { PinoLogger } from 'nestjs-pino';
-import { Prisma, User, UserRole, UserStatus } from '@prisma/client';
-import * as argon2 from 'argon2';
+import { AuthTokenType, Prisma, User, UserRole, UserStatus } from '@prisma/client';
+import { createHash, randomBytes } from 'node:crypto';
 import { PrismaService } from '../../modules/prisma/prisma.service';
 import type { PrismaTransactionClient } from '../../common/database/prisma.service';
 import { apiErrorPayload, ErrorCode, ErrorMessage } from '../../common/errors/api-error';
-import { IdempotencyService } from '../../common/services/idempotency.service';
+import { hashIdempotencyRequest, IdempotencyService } from '../../common/services/idempotency.service';
 import { AuthService } from './auth.service';
 import {
   AccountResponse,
+  AccountDetailResponse,
+  ActionResult,
   PaginatedAccounts,
   parseContractId,
   toDatabaseStatus,
@@ -26,12 +29,21 @@ import {
   InternalAccountCreateDto,
 } from './dto/account.dto';
 
+const INTERNAL_INVITATION_TTL_MS = 24 * 60 * 60 * 1000;
+
+interface InternalAccountInvitation {
+  userId: number;
+  email: string;
+  token: string;
+}
+
 @Injectable()
 export class AdminAccountsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly authService: AuthService,
     private readonly idempotency: IdempotencyService,
+    private readonly events: EventEmitter2,
     private readonly logger: PinoLogger,
   ) {}
 
@@ -54,6 +66,36 @@ export class AdminAccountsService {
         );
       }
       scope.role = query.role;
+    }
+
+    if (query.status === 'LOCKED') {
+      scope.status = UserStatus.LOCKED;
+    } else if (query.status === 'ACTIVE') {
+      scope.status = UserStatus.ACTIVE;
+      scope.emailVerifiedAt = { not: null };
+    } else if (query.status === 'PENDING_VERIFICATION') {
+      scope.status = UserStatus.ACTIVE;
+      scope.emailVerifiedAt = null;
+    }
+
+    if (query.createdFrom && query.createdTo && query.createdFrom > query.createdTo) {
+      throw new BadRequestException(
+        apiErrorPayload(
+          ErrorCode.BAD_REQUEST,
+          'Ngày bắt đầu không được sau ngày kết thúc.',
+        ),
+      );
+    }
+
+    if (query.createdFrom || query.createdTo) {
+      scope.createdAt = {
+        ...(query.createdFrom
+          ? { gte: new Date(`${query.createdFrom}T00:00:00+07:00`) }
+          : {}),
+        ...(query.createdTo
+          ? { lt: this.startOfNextLocalDay(query.createdTo) }
+          : {}),
+      };
     }
 
     if (query.q) {
@@ -86,7 +128,7 @@ export class AdminAccountsService {
   async findOne(
     accountId: string,
     requester: { id: string; role: UserRole },
-  ): Promise<AccountResponse> {
+  ): Promise<AccountDetailResponse> {
     const numericId = parseContractId(accountId);
     if (numericId === null) {
       throw new NotFoundException(
@@ -98,13 +140,17 @@ export class AdminAccountsService {
         id: numericId,
         ...(requester.role === UserRole.ADMIN ? {} : { role: UserRole.CUSTOMER }),
       },
+      include: { memberProfile: { select: { dateOfBirth: true } } },
     });
     if (!user) {
       throw new NotFoundException(
         apiErrorPayload(ErrorCode.NOT_FOUND, 'Không tìm thấy tài khoản.'),
       );
     }
-    return this.authService.toAccount(user);
+    return {
+      ...this.authService.toAccount(user),
+      dateOfBirth: user.memberProfile?.dateOfBirth?.toISOString().slice(0, 10) ?? null,
+    };
   }
 
   async create(
@@ -112,16 +158,29 @@ export class AdminAccountsService {
     idempotencyKey: string,
     requester: { id: string },
   ): Promise<AccountResponse> {
+    let invitation: InternalAccountInvitation | null = null;
+    const normalizedRequest = {
+      fullName: dto.fullName.trim(),
+      email: dto.email.trim().toLowerCase(),
+      phone: dto.phone.trim(),
+      role: dto.role,
+    };
     const account = (await this.idempotency.execute(
       requester.id,
       idempotencyKey,
       'admin.accounts.create',
-      async (tx) => ({
-        statusCode: 201,
-        data: (await this.createAccount(tx, dto, requester.id)) as unknown as Prisma.JsonObject,
-      }),
+      async (tx) => {
+        const created = await this.createAccount(tx, dto, requester.id);
+        invitation = created.invitation;
+        return {
+          statusCode: 201,
+          data: created.account as unknown as Prisma.JsonObject,
+        };
+      },
+      hashIdempotencyRequest(normalizedRequest),
     )) as unknown as AccountResponse;
 
+    if (invitation) this.events.emit('auth.internal_account_invitation', invitation);
     this.logger.info({ accountId: account.id }, 'Internal account create request completed');
     return account;
   }
@@ -130,11 +189,11 @@ export class AdminAccountsService {
     tx: PrismaTransactionClient,
     dto: InternalAccountCreateDto,
     createdBy: string,
-  ): Promise<AccountResponse> {
+  ): Promise<{ account: AccountResponse; invitation: InternalAccountInvitation }> {
     const email = dto.email.trim().toLowerCase();
-    const phone = dto.phone?.trim();
+    const phone = dto.phone.trim();
     const duplicate = await tx.user.findFirst({
-      where: { OR: [{ email }, ...(phone ? [{ phone }] : [])] },
+      where: { OR: [{ email }, { phone }] },
       select: { id: true },
     });
     if (duplicate) {
@@ -146,23 +205,25 @@ export class AdminAccountsService {
       );
     }
 
-    const passwordHash = await argon2.hash(dto.password, {
-      type: argon2.argon2id,
-      memoryCost: 65536,
-      timeCost: 3,
-      parallelism: 4,
-    });
+    const token = randomBytes(32).toString('hex');
     const creatorId = parseContractId(createdBy);
     const user = await tx.user.create({
       data: {
         email,
-        passwordHash,
         fullName: dto.fullName.trim(),
-        ...(phone ? { phone } : {}),
+        phone,
         role: dto.role === 'ADMIN' ? UserRole.ADMIN : UserRole.STAFF,
         status: UserStatus.ACTIVE,
-        emailVerifiedAt: new Date(),
+        emailVerifiedAt: null,
         ...(creatorId !== null ? { createdBy: creatorId } : {}),
+      },
+    });
+    await tx.authToken.create({
+      data: {
+        userId: user.id,
+        type: AuthTokenType.SET_PASSWORD,
+        tokenHash: this.hashToken(token),
+        expiresAt: new Date(Date.now() + INTERNAL_INVITATION_TTL_MS),
       },
     });
 
@@ -176,7 +237,65 @@ export class AdminAccountsService {
       },
     });
 
-    return this.authService.toAccount(user);
+    return {
+      account: this.authService.toAccount(user),
+      invitation: { userId: user.id, email, token },
+    };
+  }
+
+  async resendInvitation(accountId: string, requesterId: string): Promise<ActionResult> {
+    const numericId = this.requireAccountId(accountId);
+    const user = await this.prisma.user.findFirst({
+      where: {
+        id: numericId,
+        role: { in: [UserRole.STAFF, UserRole.ADMIN] },
+        status: UserStatus.ACTIVE,
+        emailVerifiedAt: null,
+        passwordHash: null,
+      },
+      select: { id: true, email: true },
+    });
+    if (!user) {
+      throw new NotFoundException(
+        apiErrorPayload(ErrorCode.NOT_FOUND, 'Không tìm thấy tài khoản đang chờ thiết lập.'),
+      );
+    }
+
+    const token = randomBytes(32).toString('hex');
+    await this.prisma.$transaction(async (tx) => {
+      await tx.authToken.updateMany({
+        where: { userId: user.id, type: AuthTokenType.SET_PASSWORD, usedAt: null, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+      await tx.authToken.create({
+        data: {
+          userId: user.id,
+          type: AuthTokenType.SET_PASSWORD,
+          tokenHash: this.hashToken(token),
+          expiresAt: new Date(Date.now() + INTERNAL_INVITATION_TTL_MS),
+        },
+      });
+      await this.createUserAuditLog(tx, {
+        actorId: parseContractId(requesterId),
+        action: 'INTERNAL_ACCOUNT_INVITATION_RESEND',
+        entityId: String(user.id),
+        after: { email: user.email },
+      });
+    });
+
+    this.events.emit('auth.internal_account_invitation', {
+      userId: user.id,
+      email: user.email,
+      token,
+    });
+    return {
+      status: 'ACCEPTED',
+      message: 'Đã gửi lại liên kết thiết lập mật khẩu.',
+    };
+  }
+
+  private hashToken(value: string): string {
+    return createHash('sha256').update(value).digest('hex');
   }
 
   async updateRole(
@@ -206,6 +325,13 @@ export class AdminAccountsService {
         version: { increment: 1 },
       },
       { action: 'ROLE_UPDATE', reason: dto.reason, actorId: requester.id },
+      {
+        preventLastActiveAdminRemoval:
+          current.role === UserRole.ADMIN &&
+          current.status === UserStatus.ACTIVE &&
+          current.emailVerifiedAt !== null &&
+          dto.role !== 'ADMIN',
+      },
     );
     return this.reload(numericId);
   }
@@ -232,7 +358,14 @@ export class AdminAccountsService {
           : { lockedReason: null }),
       },
       { action: 'STATUS_UPDATE', reason: dto.reason, actorId: requester.id },
-      nextStatus === UserStatus.LOCKED,
+      {
+        revokeSessions: nextStatus === UserStatus.LOCKED,
+        preventLastActiveAdminRemoval:
+          nextStatus === UserStatus.LOCKED &&
+          current.role === UserRole.ADMIN &&
+          current.status === UserStatus.ACTIVE &&
+          current.emailVerifiedAt !== null,
+      },
     );
     return this.reload(numericId);
   }
@@ -242,10 +375,33 @@ export class AdminAccountsService {
     version: number,
     data: Prisma.UserUpdateManyMutationInput,
     audit: { action: string; reason: string; actorId: string },
-    revokeSessions = false,
+    options: {
+      revokeSessions?: boolean;
+      preventLastActiveAdminRemoval?: boolean;
+    } = {},
   ): Promise<void> {
     const actorId = parseContractId(audit.actorId);
     await this.prisma.$transaction(async (tx) => {
+      if (options.preventLastActiveAdminRemoval) {
+        const activeAdmins = await tx.$queryRaw<Array<{ id: number }>>`
+          SELECT \`id\`
+          FROM \`users\`
+          WHERE \`role\` = ${UserRole.ADMIN}
+            AND \`status\` = ${UserStatus.ACTIVE}
+            AND \`emailVerifiedAt\` IS NOT NULL
+          ORDER BY \`id\`
+          FOR UPDATE
+        `;
+        if (activeAdmins.length <= 1) {
+          throw new ForbiddenException(
+            apiErrorPayload(
+              ErrorCode.FORBIDDEN,
+              'Không thể hạ quyền hoặc khóa Admin hoạt động cuối cùng.',
+            ),
+          );
+        }
+      }
+
       const result = await tx.user.updateMany({
         where: { id: accountId, version },
         data,
@@ -255,7 +411,7 @@ export class AdminAccountsService {
           apiErrorPayload(ErrorCode.CONFLICT, ErrorMessage.CONFLICT_STATE),
         );
       }
-      if (revokeSessions) {
+      if (options.revokeSessions) {
         await tx.authSession.updateMany({
           where: { userId: accountId, revokedAt: null },
           data: { revokedAt: new Date() },
@@ -346,5 +502,11 @@ export class AdminAccountsService {
         ),
       );
     }
+  }
+
+  private startOfNextLocalDay(date: string): Date {
+    const nextDay = new Date(`${date}T00:00:00+07:00`);
+    nextDay.setUTCDate(nextDay.getUTCDate() + 1);
+    return nextDay;
   }
 }

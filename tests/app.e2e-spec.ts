@@ -77,7 +77,14 @@ describe('Application and Auth HTTP contracts', () => {
   it('rejects invalid registration with VALIDATION_ERROR and field details', async () => {
     const result = await request(app.getHttpServer())
       .post('/api/v1/auth/register')
-      .send({ email: 'invalid', password: 'weak', fullName: 'A', phone: 'abc' })
+      .send({
+        email: 'invalid',
+        password: 'weak',
+        passwordConfirmation: 'weak',
+        fullName: 'A',
+        phone: '0901234567',
+        dateOfBirth: '1998-06-15',
+      })
       .expect(400);
     expect(result.body.error.code).toBe('VALIDATION_ERROR');
     expect(result.body.error.details).toEqual(
@@ -93,7 +100,10 @@ describe('Application and Auth HTTP contracts', () => {
         fullName: 'A',
         email: 'a@example.com',
         phone: '0901234567',
+        dateOfBirth: '1998-06-15',
         password: 'StrongPass@123',
+        passwordConfirmation: 'StrongPass@123',
+        unexpected: true,
       })
       .expect(400);
   });

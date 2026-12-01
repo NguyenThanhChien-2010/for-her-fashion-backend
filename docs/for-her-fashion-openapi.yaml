@@ -45,7 +45,7 @@ paths:
       - M01
       summary: Đăng ký tài khoản khách hàng
       operationId: m01_post_auth_register
-      description: Tạo Chờ xác thực, mã một lần hạn 24 giờ, mật khẩu băm; email lỗi không kích hoạt tài khoản.
+      description: Nhận họ tên, email, số điện thoại và ngày sinh; lưu ngày sinh vào hồ sơ thành viên. Tạo Chờ xác thực, mã một lần hạn 24 giờ, mật khẩu băm; email lỗi không kích hoạt tài khoản.
       x-module: M01
       x-sequence-diagrams:
       - SD-01
@@ -105,6 +105,8 @@ paths:
             example:
               fullName: Nguyễn An
               email: khach@example.com
+              phone: 0901234567
+              dateOfBirth: '1998-06-15'
               password: MatKhauMinhHoa!2026
               passwordConfirmation: MatKhauMinhHoa!2026
   /auth/email-verifications/confirm:
@@ -241,14 +243,16 @@ paths:
     post:
       tags:
       - M01
-      summary: Đăng nhập khách hàng
+      summary: Đăng nhập dùng chung
       operationId: m01_post_auth_login
-      description: Đăng nhập khách hàng
+      description: Khách hàng, STAFF và ADMIN dùng chung endpoint. Frontend điều hướng theo account.role; quyền API vẫn được kiểm tra bằng role guard.
       x-module: M01
       x-sequence-diagrams:
       - SD-02
+      - SD-17
       x-use-cases:
       - UC-02
+      - UC-A01
       x-roles:
       - PUBLIC
       responses:
@@ -443,6 +447,53 @@ paths:
               token: one-time-token-example
               password: MatKhauMoi!2026
               passwordConfirmation: MatKhauMoi!2026
+  /auth/internal-accounts/accept-invitation:
+    post:
+      tags:
+      - M01
+      summary: Thiết lập mật khẩu tài khoản nội bộ
+      operationId: m01_post_auth_internal_accounts_accept_invitation
+      description: Dùng liên kết mời một lần trong 24 giờ để đặt mật khẩu và xác thực email nội bộ. Không tự đăng nhập.
+      x-module: M01
+      x-roles:
+      - PUBLIC
+      security: []
+      responses:
+        '200':
+          description: Đã thiết lập mật khẩu và kích hoạt tài khoản.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ActionResult'
+                  traceId:
+                    type: string
+                required: [data, traceId]
+              example:
+                data:
+                  status: COMPLETED
+                  message: Thiết lập mật khẩu thành công. Bạn có thể đăng nhập.
+                traceId: req-example-001
+        '400':
+          $ref: '#/components/responses/Error400'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InternalAccountSetupRequest'
+            example:
+              token: one-time-invitation-token
+              password: StrongPass@123
+              passwordConfirmation: StrongPass@123
   /auth/refresh:
     post:
       tags:
@@ -564,7 +615,7 @@ paths:
       - M01
       summary: Xem tài khoản hiện tại
       operationId: m01_get_me
-      description: Xem tài khoản hiện tại
+      description: Xem tài khoản hiện tại, bao gồm ngày sinh trong hồ sơ thành viên nếu có.
       x-module: M01
       x-sequence-diagrams:
       - SD-02
@@ -588,7 +639,7 @@ paths:
                 type: object
                 properties:
                   data:
-                    $ref: '#/components/schemas/Account'
+                    $ref: '#/components/schemas/AccountDetail'
                   traceId:
                     type: string
                     example: req-example-001
@@ -601,6 +652,7 @@ paths:
                   fullName: Nguyễn An
                   role: CUSTOMER
                   status: ACTIVE
+                  dateOfBirth: '1998-06-15'
                   version: 3
                 traceId: req-example-001
         '400':
@@ -621,13 +673,185 @@ paths:
           $ref: '#/components/responses/Error500'
         '503':
           $ref: '#/components/responses/Error503'
+  /me/addresses:
+    get:
+      tags:
+      - M01
+      summary: Lấy danh sách địa chỉ của tôi
+      operationId: m01_get_me_addresses
+      description: Trả danh sách địa chỉ gắn với tài khoản từ access token; không nhận userId từ client.
+      x-module: M01
+      x-roles:
+      - CUSTOMER
+      security:
+      - BearerAuth: []
+      responses:
+        '200':
+          description: Xử lý thành công.
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Mã truy vết.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/UserAddress'
+                  traceId:
+                    type: string
+                    example: req-example-001
+                required:
+                - data
+                - traceId
+              example:
+                data:
+                - id: '123'
+                  recipientName: Nguyễn An
+                  phone: 0901234567
+                  addressLine: 12 Nguyễn Trãi, Phường Bến Thành, TP.HCM
+                  isDefault: true
+                traceId: req-example-001
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          $ref: '#/components/responses/Error503'
+  /me/recently-viewed:
+    get:
+      tags:
+      - M02
+      summary: Lấy lịch sử sản phẩm đã xem của tôi
+      operationId: m02_get_me_recently_viewed
+      description: Trả sản phẩm đang hiển thị mới xem gần đây nhất trước; tài khoản lấy từ access token.
+      x-module: M02
+      x-roles:
+      - CUSTOMER
+      security:
+      - BearerAuth: []
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 9007199254740991
+          default: 1
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+      responses:
+        '200':
+          description: Lịch sử đã xem, mới nhất trước.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/RecentlyViewedProduct'
+                      pagination:
+                        $ref: '#/components/schemas/Pagination'
+                    required:
+                    - items
+                    - pagination
+                  traceId:
+                    type: string
+                required:
+                - data
+                - traceId
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          $ref: '#/components/responses/Error503'
+    post:
+      tags:
+      - M02
+      summary: Ghi nhận sản phẩm vừa xem
+      operationId: m02_post_me_recently_viewed
+      description: Ghi nhận theo tài khoản trong access token. Xem lại sản phẩm cập nhật thời điểm và đưa sản phẩm lên đầu danh sách.
+      x-module: M02
+      x-roles:
+      - CUSTOMER
+      security:
+      - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecentlyViewedRecordRequest'
+            example:
+              productId: '123'
+      responses:
+        '200':
+          description: Đã ghi nhận sản phẩm vừa xem.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ActionResult'
+                  traceId:
+                    type: string
+                required:
+                - data
+                - traceId
+              example:
+                data:
+                  status: COMPLETED
+                  message: Đã ghi nhận sản phẩm vừa xem.
+                traceId: req-example-001
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          $ref: '#/components/responses/Error503'
   /admin/auth/login:
     post:
       tags:
       - M01
       summary: Đăng nhập quản trị
       operationId: m01_post_admin_auth_login
-      description: Chỉ cấp phiên quản trị cho tài khoản nội bộ hoạt động có quyền. Khách hàng bị từ chối.
+      description: Endpoint tương thích đăng nhập quản trị riêng. Trang đăng nhập dùng chung có thể sử dụng POST /auth/login.
       x-module: M01
       x-sequence-diagrams:
       - SD-17
@@ -783,6 +1007,32 @@ paths:
           - STAFF
           - ADMIN
           example: CUSTOMER
+      - name: status
+        in: query
+        required: false
+        description: Lọc theo trạng thái hiển thị của tài khoản.
+        schema:
+          type: string
+          enum:
+          - PENDING_VERIFICATION
+          - ACTIVE
+          - LOCKED
+      - name: createdFrom
+        in: query
+        required: false
+        description: Ngày tạo tài khoản bắt đầu, bao gồm cả ngày này theo giờ Việt Nam (UTC+07:00).
+        schema:
+          type: string
+          format: date
+          example: '2026-01-01'
+      - name: createdTo
+        in: query
+        required: false
+        description: Ngày tạo tài khoản kết thúc, bao gồm cả ngày này theo giờ Việt Nam (UTC+07:00).
+        schema:
+          type: string
+          format: date
+          example: '2026-12-31'
       - name: page
         in: query
         required: false
@@ -803,7 +1053,7 @@ paths:
       - M01
       summary: Tạo tài khoản nội bộ
       operationId: m01_post_admin_accounts
-      description: Tạo tài khoản nội bộ
+      description: Admin tạo tài khoản STAFF/ADMIN bằng họ tên, email, số điện thoại và vai trò. Hệ thống gửi liên kết một lần để nhân viên tự thiết lập mật khẩu; tài khoản chỉ đăng nhập được sau khi hoàn tất.
       x-module: M01
       x-sequence-diagrams:
       - SD-19
@@ -837,7 +1087,8 @@ paths:
                   id: '123'
                   fullName: Nguyễn An
                   role: STAFF
-                  status: ACTIVE
+                  status: PENDING_VERIFICATION
+                  emailVerified: false
                   version: 3
                 traceId: req-example-001
         '400':
@@ -869,15 +1120,63 @@ paths:
             example:
               fullName: Nhân viên For Her
               email: khach@example.com
-              password: MatKhauNoiBo!2026
+              phone: 0901234567
               role: STAFF
+  /admin/accounts/{accountId}/invitations/resend:
+    post:
+      tags:
+      - M01
+      summary: Gửi lại lời mời thiết lập mật khẩu
+      operationId: m01_post_admin_accounts_accountId_invitations_resend
+      description: Chỉ gửi cho tài khoản nội bộ đang chờ thiết lập; liên kết cũ bị thu hồi.
+      x-module: M01
+      x-roles:
+      - ADMIN
+      security:
+      - BearerAuth: []
+      parameters:
+      - name: accountId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: '^[1-9][0-9]*$'
+          example: '123'
+      responses:
+        '202':
+          description: Đã tiếp nhận yêu cầu gửi lại lời mời.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ActionResult'
+                  traceId:
+                    type: string
+                required: [data, traceId]
+              example:
+                data:
+                  status: ACCEPTED
+                  message: Đã gửi lại liên kết thiết lập mật khẩu.
+                traceId: req-example-001
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
   /admin/accounts/{accountId}:
     get:
       tags:
       - M01
-      summary: Xem tài khoản được phép
+      summary: Xem hồ sơ tài khoản được phép
       operationId: m01_get_admin_accounts_accountId
-      description: Staff chỉ xem khách hàng; không trả mật khẩu/token.
+      description: Staff chỉ xem khách hàng; trả thêm ngày sinh nếu có hồ sơ và không trả mật khẩu/token.
       x-module: M01
       x-sequence-diagrams:
       - SD-19
@@ -900,7 +1199,7 @@ paths:
                 type: object
                 properties:
                   data:
-                    $ref: '#/components/schemas/Account'
+                    $ref: '#/components/schemas/AccountDetail'
                   traceId:
                     type: string
                     example: req-example-001
@@ -913,6 +1212,7 @@ paths:
                   fullName: Nguyễn An
                   role: CUSTOMER
                   status: ACTIVE
+                  dateOfBirth: '2005-10-20'
                   version: 3
                 traceId: req-example-001
         '400':
@@ -1276,6 +1576,7 @@ paths:
         schema:
           type: integer
           minimum: 1
+          maximum: 9007199254740991
           default: 1
       - name: limit
         in: query
@@ -1363,8 +1664,8 @@ paths:
         required: false
         schema:
           type: string
-          pattern: ^[1-9][0-9]*$
-          description: ID nội bộ dạng chuỗi để không mất chính xác số nguyên lớn.
+          pattern: '^(?:[1-9][0-9]{0,8}|1[0-9]{9}|20[0-9]{8}|21[0-3][0-9]{7}|214[0-6][0-9]{6}|2147[0-3][0-9]{5}|21474[0-7][0-9]{4}|214748[0-2][0-9]{3}|2147483[0-5][0-9]{2}|21474836[0-3][0-9]|214748364[0-7])$'
+          description: ID nội bộ dạng chuỗi Int32 trong phạm vi 1–2147483647.
           example: '123'
       - name: q
         in: query
@@ -1378,8 +1679,8 @@ paths:
           type: array
           items:
             type: string
-            pattern: ^[1-9][0-9]*$
-            description: ID nội bộ dạng chuỗi để không mất chính xác số nguyên lớn.
+            pattern: '^(?:[1-9][0-9]{0,8}|1[0-9]{9}|20[0-9]{8}|21[0-3][0-9]{7}|214[0-6][0-9]{6}|2147[0-3][0-9]{5}|21474[0-7][0-9]{4}|214748[0-2][0-9]{3}|2147483[0-5][0-9]{2}|21474836[0-3][0-9]|214748364[0-7])$'
+            description: ID nội bộ dạng chuỗi Int32 trong phạm vi 1–2147483647.
             example: '123'
         description: OR trong màu; AND với nhóm khác.
       - name: sizeCodes
@@ -1500,8 +1801,8 @@ paths:
         required: false
         schema:
           type: string
-          pattern: ^[1-9][0-9]*$
-          description: ID nội bộ dạng chuỗi để không mất chính xác số nguyên lớn.
+          pattern: '^(?:[1-9][0-9]{0,8}|1[0-9]{9}|20[0-9]{8}|21[0-3][0-9]{7}|214[0-6][0-9]{6}|2147[0-3][0-9]{5}|21474[0-7][0-9]{4}|214748[0-2][0-9]{3}|2147483[0-5][0-9]{2}|21474836[0-3][0-9]|214748364[0-7])$'
+          description: ID nội bộ dạng chuỗi Int32 trong phạm vi 1–2147483647.
           example: '123'
   /products/{productId}:
     get:
@@ -1572,8 +1873,8 @@ paths:
         required: true
         schema:
           type: string
-          pattern: ^[1-9][0-9]*$
-          description: ID nội bộ dạng chuỗi để không mất chính xác số nguyên lớn.
+          pattern: '^(?:[1-9][0-9]{0,8}|1[0-9]{9}|20[0-9]{8}|21[0-3][0-9]{7}|214[0-6][0-9]{6}|2147[0-3][0-9]{5}|21474[0-7][0-9]{4}|214748[0-2][0-9]{3}|2147483[0-5][0-9]{2}|21474836[0-3][0-9]|214748364[0-7])$'
+          description: ID nội bộ dạng chuỗi Int32 trong phạm vi 1–2147483647.
           example: '123'
   /products/{productId}/variants:
     get:
@@ -1651,16 +1952,16 @@ paths:
         required: true
         schema:
           type: string
-          pattern: ^[1-9][0-9]*$
-          description: ID nội bộ dạng chuỗi để không mất chính xác số nguyên lớn.
+          pattern: '^(?:[1-9][0-9]{0,8}|1[0-9]{9}|20[0-9]{8}|21[0-3][0-9]{7}|214[0-6][0-9]{6}|2147[0-3][0-9]{5}|21474[0-7][0-9]{4}|214748[0-2][0-9]{3}|2147483[0-5][0-9]{2}|21474836[0-3][0-9]|214748364[0-7])$'
+          description: ID nội bộ dạng chuỗi Int32 trong phạm vi 1–2147483647.
           example: '123'
       - name: colorId
         in: query
         required: false
         schema:
           type: string
-          pattern: ^[1-9][0-9]*$
-          description: ID nội bộ dạng chuỗi để không mất chính xác số nguyên lớn.
+          pattern: '^(?:[1-9][0-9]{0,8}|1[0-9]{9}|20[0-9]{8}|21[0-3][0-9]{7}|214[0-6][0-9]{6}|2147[0-3][0-9]{5}|21474[0-7][0-9]{4}|214748[0-2][0-9]{3}|2147483[0-5][0-9]{2}|21474836[0-3][0-9]|214748364[0-7])$'
+          description: ID nội bộ dạng chuỗi Int32 trong phạm vi 1–2147483647.
           example: '123'
       - name: sizeCode
         in: query
@@ -1748,8 +2049,8 @@ paths:
         required: true
         schema:
           type: string
-          pattern: ^[1-9][0-9]*$
-          description: ID nội bộ dạng chuỗi để không mất chính xác số nguyên lớn.
+          pattern: '^(?:[1-9][0-9]{0,8}|1[0-9]{9}|20[0-9]{8}|21[0-3][0-9]{7}|214[0-6][0-9]{6}|2147[0-3][0-9]{5}|21474[0-7][0-9]{4}|214748[0-2][0-9]{3}|2147483[0-5][0-9]{2}|21474836[0-3][0-9]|214748364[0-7])$'
+          description: ID nội bộ dạng chuỗi Int32 trong phạm vi 1–2147483647.
           example: '123'
   /products/{productId}/size-chart:
     get:
@@ -1825,8 +2126,8 @@ paths:
         required: true
         schema:
           type: string
-          pattern: ^[1-9][0-9]*$
-          description: ID nội bộ dạng chuỗi để không mất chính xác số nguyên lớn.
+          pattern: '^(?:[1-9][0-9]{0,8}|1[0-9]{9}|20[0-9]{8}|21[0-3][0-9]{7}|214[0-6][0-9]{6}|2147[0-3][0-9]{5}|21474[0-7][0-9]{4}|214748[0-2][0-9]{3}|2147483[0-5][0-9]{2}|21474836[0-3][0-9]|214748364[0-7])$'
+          description: ID nội bộ dạng chuỗi Int32 trong phạm vi 1–2147483647.
           example: '123'
   /admin/categories:
     get:
@@ -1907,6 +2208,7 @@ paths:
         schema:
           type: integer
           minimum: 1
+          maximum: 9007199254740991
           default: 1
       - name: limit
         in: query
@@ -2057,8 +2359,8 @@ paths:
         required: true
         schema:
           type: string
-          pattern: ^[1-9][0-9]*$
-          description: ID nội bộ dạng chuỗi để không mất chính xác số nguyên lớn.
+          pattern: '^(?:[1-9][0-9]{0,8}|1[0-9]{9}|20[0-9]{8}|21[0-3][0-9]{7}|214[0-6][0-9]{6}|2147[0-3][0-9]{5}|21474[0-7][0-9]{4}|214748[0-2][0-9]{3}|2147483[0-5][0-9]{2}|21474836[0-3][0-9]|214748364[0-7])$'
+          description: ID nội bộ dạng chuỗi Int32 trong phạm vi 1–2147483647.
           example: '123'
       requestBody:
         required: true
@@ -2074,7 +2376,7 @@ paths:
       - M02
       summary: Xóa danh mục không còn ràng buộc
       operationId: m02_delete_admin_categories_categoryId
-      description: Xóa danh mục không còn ràng buộc
+      description: Chỉ ADMIN được xóa danh mục không còn ràng buộc
       x-module: M02
       x-sequence-diagrams:
       - SD-20
@@ -2082,7 +2384,6 @@ paths:
       - UC-A08
       x-roles:
       - ADMIN
-      - STAFF
       responses:
         '204':
           description: Thao tác đã hoàn tất; không có response body.
@@ -2110,8 +2411,8 @@ paths:
         required: true
         schema:
           type: string
-          pattern: ^[1-9][0-9]*$
-          description: ID nội bộ dạng chuỗi để không mất chính xác số nguyên lớn.
+          pattern: '^(?:[1-9][0-9]{0,8}|1[0-9]{9}|20[0-9]{8}|21[0-3][0-9]{7}|214[0-6][0-9]{6}|2147[0-3][0-9]{5}|21474[0-7][0-9]{4}|214748[0-2][0-9]{3}|2147483[0-5][0-9]{2}|21474836[0-3][0-9]|214748364[0-7])$'
+          description: ID nội bộ dạng chuỗi Int32 trong phạm vi 1–2147483647.
           example: '123'
       - $ref: '#/components/parameters/IfMatch'
   /admin/products:
@@ -2207,7 +2508,7 @@ paths:
       - M02
       summary: Tạo sản phẩm
       operationId: m02_post_admin_products
-      description: Tạo sản phẩm
+      description: ADMIN và STAFF được tạo sản phẩm; STAFF nhập giá ban đầu, có thể chọn ACTIVE để hiển thị ngay và chuyển sang HIDDEN để ẩn. Ảnh được gắn với màu bằng images, tối đa 5 ảnh mỗi màu. Quyền khác giữ nguyên.
       x-module: M02
       x-sequence-diagrams:
       - SD-20
@@ -2215,6 +2516,7 @@ paths:
       - UC-A09
       x-roles:
       - ADMIN
+      - STAFF
       responses:
         '201':
           description: Xử lý thành công.
@@ -2244,6 +2546,12 @@ paths:
                   baseCode: AD10005
                   categoryId: '123'
                   price: 350000
+                  imageFileIds:
+                  - '10'
+                  images:
+                  - fileId: '10'
+                    colorId: '2'
+                    sortOrder: 0
                   status: ACTIVE
                   version: 3
                 traceId: req-example-001
@@ -2279,6 +2587,9 @@ paths:
               baseCode: AD10005
               categoryId: '123'
               price: 350000
+              images:
+              - fileId: '10'
+                colorId: '2'
               status: ACTIVE
   /admin/colors:
     get:
@@ -2368,6 +2679,74 @@ paths:
           minimum: 1
           maximum: 100
           default: 20
+    post:
+      tags:
+      - M02
+      summary: Tạo màu chuẩn
+      operationId: m02_post_admin_colors
+      description: Chỉ ADMIN tạo màu chuẩn. Màu mới được gắn vào nhóm mặc định “Màu chuẩn”; hậu tố SKU được chuẩn hóa thành chữ in hoa.
+      x-module: M02
+      x-sequence-diagrams:
+      - SD-20
+      x-use-cases:
+      - UC-A09
+      x-roles:
+      - ADMIN
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ColorCreateRequest'
+            example:
+              name: Đỏ
+              skuSuffix: DO
+              hex: '#C62828'
+      responses:
+        '201':
+          description: Tạo màu thành công.
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Mã truy vết.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Color'
+                  traceId:
+                    type: string
+                    example: req-example-001
+                required:
+                - data
+                - traceId
+              example:
+                data:
+                  id: '1'
+                  name: Đỏ
+                  skuSuffix: DO
+                  hex: '#C62828'
+                  groupId: '1'
+                traceId: req-example-001
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          $ref: '#/components/responses/Error503'
   /admin/sizes:
     get:
       tags:
@@ -2456,14 +2835,82 @@ paths:
           minimum: 1
           maximum: 100
           default: 20
+    post:
+      tags:
+      - M02
+      summary: Tạo size chuẩn
+      operationId: m02_post_admin_sizes
+      description: ADMIN và STAFF tạo mã size mới để dùng cho biến thể SKU và bảng số đo. Code và hậu tố SKU được chuẩn hóa thành chữ in hoa; mã hoặc hậu tố trùng trả 409.
+      x-module: M02
+      x-sequence-diagrams:
+      - SD-20
+      x-use-cases:
+      - UC-A09
+      x-roles:
+      - ADMIN
+      - STAFF
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SizeCreateRequest'
+            example:
+              code: L
+              name: Large
+              skuSuffix: L
+      responses:
+        '201':
+          description: Tạo size thành công.
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Mã truy vết.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/SizeOption'
+                  traceId:
+                    type: string
+                    example: req-example-001
+                required:
+                - data
+                - traceId
+              example:
+                data:
+                  code: L
+                  label: Large
+                  skuSuffix: L
+                traceId: req-example-001
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          $ref: '#/components/responses/Error503'
   /admin/products/{productId}:
     patch:
       tags:
       - M02
       summary: Sửa sản phẩm theo quyền trường
       operationId: m02_patch_admin_products_productId
-      description: Staff chỉ sửa name, description, imageFileIds. Gửi trường đặc quyền trả 403, không âm thầm bỏ
-        qua. Admin sửa giá/trạng thái theo ràng buộc lịch sử.
+      description: STAFF sửa nội dung, danh mục, ảnh và có thể ẩn/ngừng bán; không đổi giá sau khi tạo, mã gốc hoặc slug. ADMIN được cập nhật các trường theo ràng buộc lịch sử.
       x-module: M02
       x-sequence-diagrams:
       - SD-20
@@ -2528,8 +2975,8 @@ paths:
         required: true
         schema:
           type: string
-          pattern: ^[1-9][0-9]*$
-          description: ID nội bộ dạng chuỗi để không mất chính xác số nguyên lớn.
+          pattern: '^(?:[1-9][0-9]{0,8}|1[0-9]{9}|20[0-9]{8}|21[0-3][0-9]{7}|214[0-6][0-9]{6}|2147[0-3][0-9]{5}|21474[0-7][0-9]{4}|214748[0-2][0-9]{3}|2147483[0-5][0-9]{2}|21474836[0-3][0-9]|214748364[0-7])$'
+          description: ID nội bộ dạng chuỗi Int32 trong phạm vi 1–2147483647.
           example: '123'
       requestBody:
         required: true
@@ -2539,12 +2986,17 @@ paths:
               $ref: '#/components/schemas/ProductPatch'
             example:
               version: 3
-              name: Áo dài Mộc Tâm
+              images:
+              - fileId: '10'
+                colorId: '2'
       x-field-permissions:
         STAFF:
         - name
+        - categoryId
         - description
         - imageFileIds
+        - images
+        - status (HIDDEN hoặc DISCONTINUED)
         - version
         ADMIN: all_allowed_fields
     delete:
@@ -2587,8 +3039,8 @@ paths:
         required: true
         schema:
           type: string
-          pattern: ^[1-9][0-9]*$
-          description: ID nội bộ dạng chuỗi để không mất chính xác số nguyên lớn.
+          pattern: '^(?:[1-9][0-9]{0,8}|1[0-9]{9}|20[0-9]{8}|21[0-3][0-9]{7}|214[0-6][0-9]{6}|2147[0-3][0-9]{5}|21474[0-7][0-9]{4}|214748[0-2][0-9]{3}|2147483[0-5][0-9]{2}|21474836[0-3][0-9]|214748364[0-7])$'
+          description: ID nội bộ dạng chuỗi Int32 trong phạm vi 1–2147483647.
           example: '123'
       - $ref: '#/components/parameters/IfMatch'
   /admin/products/{productId}/variants:
@@ -2597,7 +3049,7 @@ paths:
       - M02
       summary: Tạo biến thể với SKU do server sinh
       operationId: m02_post_admin_products_productId_variants
-      description: Tạo biến thể với SKU do server sinh
+      description: ADMIN và STAFF được tạo biến thể với SKU do server sinh
       x-module: M02
       x-sequence-diagrams:
       - SD-20
@@ -2605,6 +3057,7 @@ paths:
       - UC-A09
       x-roles:
       - ADMIN
+      - STAFF
       responses:
         '201':
           description: Xử lý thành công.
@@ -2660,8 +3113,8 @@ paths:
         required: true
         schema:
           type: string
-          pattern: ^[1-9][0-9]*$
-          description: ID nội bộ dạng chuỗi để không mất chính xác số nguyên lớn.
+          pattern: '^(?:[1-9][0-9]{0,8}|1[0-9]{9}|20[0-9]{8}|21[0-3][0-9]{7}|214[0-6][0-9]{6}|2147[0-3][0-9]{5}|21474[0-7][0-9]{4}|214748[0-2][0-9]{3}|2147483[0-5][0-9]{2}|21474836[0-3][0-9]|214748364[0-7])$'
+          description: ID nội bộ dạng chuỗi Int32 trong phạm vi 1–2147483647.
           example: '123'
       - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
@@ -2679,8 +3132,7 @@ paths:
       - M02
       summary: Sửa trạng thái/nhãn biến thể
       operationId: m02_patch_admin_variants_variantId
-      description: Staff chỉ colorDisplayLabel, sizeDisplayLabel, version; không đổi colorId, sizeCode hay sku.
-        Mã đã có nghiệp vụ không đổi. Không điều chỉnh tồn ở đây.
+      description: STAFF được sửa nhãn hiển thị và ẩn/ngừng bán biến thể; không kích hoạt lại hoặc đổi colorId, sizeCode, SKU. Không điều chỉnh tồn ở đây.
       x-module: M02
       x-sequence-diagrams:
       - SD-20
@@ -2744,8 +3196,8 @@ paths:
         required: true
         schema:
           type: string
-          pattern: ^[1-9][0-9]*$
-          description: ID nội bộ dạng chuỗi để không mất chính xác số nguyên lớn.
+          pattern: '^(?:[1-9][0-9]{0,8}|1[0-9]{9}|20[0-9]{8}|21[0-3][0-9]{7}|214[0-6][0-9]{6}|2147[0-3][0-9]{5}|21474[0-7][0-9]{4}|214748[0-2][0-9]{3}|2147483[0-5][0-9]{2}|21474836[0-3][0-9]|214748364[0-7])$'
+          description: ID nội bộ dạng chuỗi Int32 trong phạm vi 1–2147483647.
           example: '123'
       requestBody:
         required: true
@@ -3009,8 +3461,8 @@ paths:
         required: true
         schema:
           type: string
-          pattern: ^[1-9][0-9]*$
-          description: ID nội bộ dạng chuỗi để không mất chính xác số nguyên lớn.
+          pattern: '^(?:[1-9][0-9]{0,8}|1[0-9]{9}|20[0-9]{8}|21[0-3][0-9]{7}|214[0-6][0-9]{6}|2147[0-3][0-9]{5}|21474[0-7][0-9]{4}|214748[0-2][0-9]{3}|2147483[0-5][0-9]{2}|21474836[0-3][0-9]|214748364[0-7])$'
+          description: ID nội bộ dạng chuỗi Int32 trong phạm vi 1–2147483647.
           example: '123'
     patch:
       tags:
@@ -3087,8 +3539,8 @@ paths:
         required: true
         schema:
           type: string
-          pattern: ^[1-9][0-9]*$
-          description: ID nội bộ dạng chuỗi để không mất chính xác số nguyên lớn.
+          pattern: '^(?:[1-9][0-9]{0,8}|1[0-9]{9}|20[0-9]{8}|21[0-3][0-9]{7}|214[0-6][0-9]{6}|2147[0-3][0-9]{5}|21474[0-7][0-9]{4}|214748[0-2][0-9]{3}|2147483[0-5][0-9]{2}|21474836[0-3][0-9]|214748364[0-7])$'
+          description: ID nội bộ dạng chuỗi Int32 trong phạm vi 1–2147483647.
           example: '123'
       requestBody:
         required: true
@@ -3140,8 +3592,8 @@ paths:
         required: true
         schema:
           type: string
-          pattern: ^[1-9][0-9]*$
-          description: ID nội bộ dạng chuỗi để không mất chính xác số nguyên lớn.
+          pattern: '^(?:[1-9][0-9]{0,8}|1[0-9]{9}|20[0-9]{8}|21[0-3][0-9]{7}|214[0-6][0-9]{6}|2147[0-3][0-9]{5}|21474[0-7][0-9]{4}|214748[0-2][0-9]{3}|2147483[0-5][0-9]{2}|21474836[0-3][0-9]|214748364[0-7])$'
+          description: ID nội bộ dạng chuỗi Int32 trong phạm vi 1–2147483647.
           example: '123'
       - $ref: '#/components/parameters/IfMatch'
   /admin/inventory:
@@ -3230,6 +3682,39 @@ paths:
           pattern: ^[1-9][0-9]*$
           description: ID nội bộ dạng chuỗi để không mất chính xác số nguyên lớn.
           example: '123'
+      - name: stockStatus
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - IN_STOCK
+          - OUT_OF_STOCK
+        description: Lọc tồn bán; bỏ trống để lấy tất cả.
+      - name: syncStatus
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - PENDING
+          - CONFIRMED
+          - NEEDS_RECONCILIATION
+        description: Lọc trạng thái đối chiếu; bỏ trống để lấy tất cả.
+      - name: lastConfirmedFrom
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+        description: Ngày đối chiếu gần nhất bắt đầu, bao gồm ngày này (UTC).
+      - name: lastConfirmedTo
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+        description: Ngày đối chiếu gần nhất kết thúc, bao gồm ngày này (UTC).
       - name: page
         in: query
         required: false
@@ -9771,6 +10256,35 @@ components:
       - recipientName
       - phone
       - addressLine
+    UserAddress:
+      type: object
+      properties:
+        id:
+          type: string
+          pattern: ^[1-9][0-9]*$
+          description: ID địa chỉ dạng chuỗi số.
+          example: '123'
+        recipientName:
+          type: string
+          minLength: 1
+          example: Nguyễn An
+        phone:
+          type: string
+          pattern: ^\+?[0-9]{9,15}$
+          example: 0901234567
+        addressLine:
+          type: string
+          minLength: 1
+          example: 12 Nguyễn Trãi, Phường Bến Thành, TP.HCM
+        isDefault:
+          type: boolean
+          example: true
+      required:
+      - id
+      - recipientName
+      - phone
+      - addressLine
+      - isDefault
     Pagination:
       type: object
       properties:
@@ -9778,6 +10292,7 @@ components:
           type: integer
           format: int64
           minimum: 1
+          maximum: 9007199254740991
           example: 1
         limit:
           type: integer
@@ -9876,6 +10391,15 @@ components:
           type: string
           format: email
           example: khach@example.com
+        phone:
+          type: string
+          pattern: ^\+?[0-9]{9,15}$
+          example: 0901234567
+        dateOfBirth:
+          type: string
+          format: date
+          description: Ngày sinh theo định dạng YYYY-MM-DD.
+          example: '1998-06-15'
         password:
           type: string
           minLength: 8
@@ -9893,6 +10417,8 @@ components:
       required:
       - fullName
       - email
+      - phone
+      - dateOfBirth
       - password
       - passwordConfirmation
       additionalProperties: false
@@ -9935,6 +10461,33 @@ components:
           minLength: 1
           writeOnly: true
           example: MatKhauMoi!2026
+      required:
+      - token
+      - password
+      - passwordConfirmation
+      additionalProperties: false
+    InternalAccountSetupRequest:
+      type: object
+      properties:
+        token:
+          type: string
+          minLength: 1
+          maxLength: 512
+          writeOnly: true
+          example: one-time-invitation-token
+        password:
+          type: string
+          minLength: 8
+          maxLength: 128
+          writeOnly: true
+          description: Đáp ứng chính sách mật khẩu M01.
+          example: StrongPass@123
+        passwordConfirmation:
+          type: string
+          minLength: 8
+          maxLength: 128
+          writeOnly: true
+          example: StrongPass@123
       required:
       - token
       - password
@@ -10017,6 +10570,19 @@ components:
       - role
       - status
       - version
+    AccountDetail:
+      allOf:
+      - $ref: '#/components/schemas/Account'
+      - type: object
+        properties:
+          dateOfBirth:
+            type: string
+            format: date
+            nullable: true
+            description: Ngày sinh từ hồ sơ khách hàng; null nếu chưa có.
+            example: '1998-06-15'
+        required:
+        - dateOfBirth
     AuthTokens:
       type: object
       properties:
@@ -10050,8 +10616,8 @@ components:
       properties:
         id:
           type: string
-          pattern: ^[1-9][0-9]*$
-          description: ID nội bộ dạng chuỗi để không mất chính xác số nguyên lớn.
+          pattern: '^(?:[1-9][0-9]{0,8}|1[0-9]{9}|20[0-9]{8}|21[0-3][0-9]{7}|214[0-6][0-9]{6}|2147[0-3][0-9]{5}|21474[0-7][0-9]{4}|214748[0-2][0-9]{3}|2147483[0-5][0-9]{2}|21474836[0-3][0-9]|214748364[0-7])$'
+          description: ID nội bộ dạng chuỗi Int32 trong phạm vi 1–2147483647.
           example: '123'
         name:
           type: string
@@ -10061,8 +10627,8 @@ components:
           example: ao-dai
         parentId:
           type: string
-          pattern: ^[1-9][0-9]*$
-          description: ID nội bộ dạng chuỗi để không mất chính xác số nguyên lớn.
+          pattern: '^(?:[1-9][0-9]{0,8}|1[0-9]{9}|20[0-9]{8}|21[0-3][0-9]{7}|214[0-6][0-9]{6}|2147[0-3][0-9]{5}|21474[0-7][0-9]{4}|214748[0-2][0-9]{3}|2147483[0-5][0-9]{2}|21474836[0-3][0-9]|214748364[0-7])$'
+          description: ID nội bộ dạng chuỗi Int32 trong phạm vi 1–2147483647.
           example: '123'
           nullable: true
         isVisible:
@@ -10093,8 +10659,8 @@ components:
           example: ao-dai
         parentId:
           type: string
-          pattern: ^[1-9][0-9]*$
-          description: ID nội bộ dạng chuỗi để không mất chính xác số nguyên lớn.
+          pattern: '^(?:[1-9][0-9]{0,8}|1[0-9]{9}|20[0-9]{8}|21[0-3][0-9]{7}|214[0-6][0-9]{6}|2147[0-3][0-9]{5}|21474[0-7][0-9]{4}|214748[0-2][0-9]{3}|2147483[0-5][0-9]{2}|21474836[0-3][0-9]|214748364[0-7])$'
+          description: ID nội bộ dạng chuỗi Int32 trong phạm vi 1–2147483647.
           example: '123'
           nullable: true
         isVisible:
@@ -10124,8 +10690,8 @@ components:
           example: ao-dai
         parentId:
           type: string
-          pattern: ^[1-9][0-9]*$
-          description: ID nội bộ dạng chuỗi để không mất chính xác số nguyên lớn.
+          pattern: '^(?:[1-9][0-9]{0,8}|1[0-9]{9}|20[0-9]{8}|21[0-3][0-9]{7}|214[0-6][0-9]{6}|2147[0-3][0-9]{5}|21474[0-7][0-9]{4}|214748[0-2][0-9]{3}|2147483[0-5][0-9]{2}|21474836[0-3][0-9]|214748364[0-7])$'
+          description: ID nội bộ dạng chuỗi Int32 trong phạm vi 1–2147483647.
           example: '123'
           nullable: true
         isVisible:
@@ -10135,13 +10701,35 @@ components:
       - version
       additionalProperties: false
       minProperties: 2
+    ColorCreateRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+          example: Đỏ
+        skuSuffix:
+          type: string
+          pattern: '^[A-Za-z0-9]{1,10}$'
+          description: Hậu tố ASCII dùng để sinh SKU; backend chuẩn hóa thành chữ in hoa.
+          example: DO
+        hex:
+          type: string
+          pattern: '^#[0-9A-Fa-f]{6}$'
+          description: Mã màu HEX tùy chọn để giao diện hiển thị mẫu màu.
+          example: '#C62828'
+      required:
+      - name
+      - skuSuffix
+      additionalProperties: false
     Color:
       type: object
       properties:
         id:
           type: string
-          pattern: ^[1-9][0-9]*$
-          description: ID nội bộ dạng chuỗi để không mất chính xác số nguyên lớn.
+          pattern: '^(?:[1-9][0-9]{0,8}|1[0-9]{9}|20[0-9]{8}|21[0-3][0-9]{7}|214[0-6][0-9]{6}|2147[0-3][0-9]{5}|21474[0-7][0-9]{4}|214748[0-2][0-9]{3}|2147483[0-5][0-9]{2}|21474836[0-3][0-9]|214748364[0-7])$'
+          description: ID nội bộ dạng chuỗi Int32 trong phạm vi 1–2147483647.
           example: '123'
         name:
           type: string
@@ -10149,15 +10737,48 @@ components:
         skuSuffix:
           type: string
           example: DO
+        hex:
+          type: string
+          nullable: true
+          pattern: '^#[0-9A-Fa-f]{6}$'
+          example: '#C62828'
         groupId:
           type: string
-          pattern: ^[1-9][0-9]*$
-          description: ID nội bộ dạng chuỗi để không mất chính xác số nguyên lớn.
+          pattern: '^(?:[1-9][0-9]{0,8}|1[0-9]{9}|20[0-9]{8}|21[0-3][0-9]{7}|214[0-6][0-9]{6}|2147[0-3][0-9]{5}|21474[0-7][0-9]{4}|214748[0-2][0-9]{3}|2147483[0-5][0-9]{2}|21474836[0-3][0-9]|214748364[0-7])$'
+          description: ID nội bộ dạng chuỗi Int32 trong phạm vi 1–2147483647.
           example: '123'
       required:
       - id
       - name
       - skuSuffix
+      - groupId
+    SizeCreateRequest:
+      type: object
+      properties:
+        code:
+          type: string
+          minLength: 1
+          maxLength: 10
+          pattern: '^[A-Za-z0-9]{1,10}$'
+          description: Mã size dùng trong biến thể sản phẩm; backend chuẩn hóa thành chữ in hoa.
+          example: L
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+          example: Large
+        skuSuffix:
+          type: string
+          minLength: 1
+          maxLength: 10
+          pattern: '^[A-Za-z0-9]{1,10}$'
+          description: Hậu tố ghép vào SKU; backend chuẩn hóa thành chữ in hoa.
+          example: L
+      required:
+      - code
+      - name
+      - skuSuffix
+      additionalProperties: false
     SizeOption:
       type: object
       properties:
@@ -10179,18 +10800,18 @@ components:
       properties:
         id:
           type: string
-          pattern: ^[1-9][0-9]*$
-          description: ID nội bộ dạng chuỗi để không mất chính xác số nguyên lớn.
+          pattern: '^(?:[1-9][0-9]{0,8}|1[0-9]{9}|20[0-9]{8}|21[0-3][0-9]{7}|214[0-6][0-9]{6}|2147[0-3][0-9]{5}|21474[0-7][0-9]{4}|214748[0-2][0-9]{3}|2147483[0-5][0-9]{2}|21474836[0-3][0-9]|214748364[0-7])$'
+          description: ID nội bộ dạng chuỗi Int32 trong phạm vi 1–2147483647.
           example: '123'
         productId:
           type: string
-          pattern: ^[1-9][0-9]*$
-          description: ID nội bộ dạng chuỗi để không mất chính xác số nguyên lớn.
+          pattern: '^(?:[1-9][0-9]{0,8}|1[0-9]{9}|20[0-9]{8}|21[0-3][0-9]{7}|214[0-6][0-9]{6}|2147[0-3][0-9]{5}|21474[0-7][0-9]{4}|214748[0-2][0-9]{3}|2147483[0-5][0-9]{2}|21474836[0-3][0-9]|214748364[0-7])$'
+          description: ID nội bộ dạng chuỗi Int32 trong phạm vi 1–2147483647.
           example: '123'
         colorId:
           type: string
-          pattern: ^[1-9][0-9]*$
-          description: ID nội bộ dạng chuỗi để không mất chính xác số nguyên lớn.
+          pattern: '^(?:[1-9][0-9]{0,8}|1[0-9]{9}|20[0-9]{8}|21[0-3][0-9]{7}|214[0-6][0-9]{6}|2147[0-3][0-9]{5}|21474[0-7][0-9]{4}|214748[0-2][0-9]{3}|2147483[0-5][0-9]{2}|21474836[0-3][0-9]|214748364[0-7])$'
+          description: ID nội bộ dạng chuỗi Int32 trong phạm vi 1–2147483647.
           example: '123'
         sizeCode:
           type: string
@@ -10223,12 +10844,22 @@ components:
       properties:
         variantId:
           type: string
-          pattern: ^[1-9][0-9]*$
-          description: ID nội bộ dạng chuỗi để không mất chính xác số nguyên lớn.
+          pattern: '^(?:[1-9][0-9]{0,8}|1[0-9]{9}|20[0-9]{8}|21[0-3][0-9]{7}|214[0-6][0-9]{6}|2147[0-3][0-9]{5}|21474[0-7][0-9]{4}|214748[0-2][0-9]{3}|2147483[0-5][0-9]{2}|21474836[0-3][0-9]|214748364[0-7])$'
+          description: ID nội bộ dạng chuỗi Int32 trong phạm vi 1–2147483647.
           example: '123'
         sku:
           type: string
           example: AD10005DOS
+        productName:
+          type: string
+          example: Áo dài Mộc Tâm
+        colorName:
+          type: string
+          description: Tên màu hiển thị; ưu tiên nhãn riêng của biến thể nếu có.
+          example: Đỏ
+        sizeCode:
+          type: string
+          example: S
         availableQuantity:
           type: integer
           format: int64
@@ -10245,6 +10876,12 @@ components:
           format: int64
           minimum: -9007199254740991
           example: -2
+          description: Tổng tác động số lượng ròng của các hiệu ứng đang chờ.
+        pendingEffectCount:
+          type: integer
+          minimum: 0
+          description: Số hiệu ứng tồn chưa được xác nhận/giải phóng.
+          example: 1
         syncStatus:
           type: string
           enum:
@@ -10266,16 +10903,23 @@ components:
       required:
       - variantId
       - sku
+      - productName
+      - colorName
+      - sizeCode
       - availableQuantity
+      - sourceQuantity
+      - pendingEffectCount
+      - pendingDelta
       - syncStatus
+      - lastConfirmedAt
       - version
     Product:
       type: object
       properties:
         id:
           type: string
-          pattern: ^[1-9][0-9]*$
-          description: ID nội bộ dạng chuỗi để không mất chính xác số nguyên lớn.
+          pattern: '^(?:[1-9][0-9]{0,8}|1[0-9]{9}|20[0-9]{8}|21[0-3][0-9]{7}|214[0-6][0-9]{6}|2147[0-3][0-9]{5}|21474[0-7][0-9]{4}|214748[0-2][0-9]{3}|2147483[0-5][0-9]{2}|21474836[0-3][0-9]|214748364[0-7])$'
+          description: ID nội bộ dạng chuỗi Int32 trong phạm vi 1–2147483647.
           example: '123'
         name:
           type: string
@@ -10288,8 +10932,8 @@ components:
           example: AD10005
         categoryId:
           type: string
-          pattern: ^[1-9][0-9]*$
-          description: ID nội bộ dạng chuỗi để không mất chính xác số nguyên lớn.
+          pattern: '^(?:[1-9][0-9]{0,8}|1[0-9]{9}|20[0-9]{8}|21[0-3][0-9]{7}|214[0-6][0-9]{6}|2147[0-3][0-9]{5}|21474[0-7][0-9]{4}|214748[0-2][0-9]{3}|2147483[0-5][0-9]{2}|21474836[0-3][0-9]|214748364[0-7])$'
+          description: ID nội bộ dạng chuỗi Int32 trong phạm vi 1–2147483647.
           example: '123'
         price:
           type: integer
@@ -10297,6 +10941,23 @@ components:
           minimum: 1
           example: 350000
           description: VND nguyên, không dùng số thực.
+        discountPercent:
+          type: integer
+          minimum: 0
+          maximum: 100
+          default: 0
+          example: 15
+          description: Phần trăm ưu đãi do nhân viên cấu hình; 0 là không giảm.
+        isNew:
+          type: boolean
+          default: false
+          example: true
+          description: Nhãn New do nhân viên gắn thủ công.
+        isBestSeller:
+          type: boolean
+          default: false
+          example: true
+          description: Nhãn Best Seller do nhân viên gắn thủ công.
         description:
           type: string
           example: Mô tả sản phẩm
@@ -10309,11 +10970,18 @@ components:
           example: ACTIVE
         imageFileIds:
           type: array
+          deprecated: true
+          description: Tương thích ngược; ảnh không được gắn với màu. Dùng images để gắn từng ảnh với màu.
           items:
             type: string
-            pattern: ^[1-9][0-9]*$
-            description: ID nội bộ dạng chuỗi để không mất chính xác số nguyên lớn.
+            pattern: '^(?:[1-9][0-9]{0,8}|1[0-9]{9}|20[0-9]{8}|21[0-3][0-9]{7}|214[0-6][0-9]{6}|2147[0-3][0-9]{5}|21474[0-7][0-9]{4}|214748[0-2][0-9]{3}|2147483[0-5][0-9]{2}|21474836[0-3][0-9]|214748364[0-7])$'
+            description: ID nội bộ dạng chuỗi Int32 trong phạm vi 1–2147483647.
             example: '123'
+        images:
+          type: array
+          description: Ảnh theo thứ tự hiển thị, có kèm màu để giao diện chọn ảnh theo màu.
+          items:
+            $ref: '#/components/schemas/ProductImage'
         variants:
           type: array
           items:
@@ -10331,8 +10999,33 @@ components:
       - baseCode
       - categoryId
       - price
+      - discountPercent
+      - isNew
+      - isBestSeller
       - status
       - version
+    RecentlyViewedRecordRequest:
+      type: object
+      properties:
+        productId:
+          type: string
+          pattern: '^(?:[1-9][0-9]{0,8}|1[0-9]{9}|20[0-9]{8}|21[0-3][0-9]{7}|214[0-6][0-9]{6}|2147[0-3][0-9]{5}|21474[0-7][0-9]{4}|214748[0-2][0-9]{3}|2147483[0-5][0-9]{2}|21474836[0-3][0-9]|214748364[0-7])$'
+          description: ID sản phẩm đang hiển thị.
+          example: '123'
+      required:
+      - productId
+      additionalProperties: false
+    RecentlyViewedProduct:
+      allOf:
+      - $ref: '#/components/schemas/Product'
+      - type: object
+        properties:
+          viewedAt:
+            type: string
+            format: date-time
+            example: '2026-12-01T10:30:00.000Z'
+        required:
+        - viewedAt
     ProductCreate:
       type: object
       properties:
@@ -10350,8 +11043,8 @@ components:
           example: AD10005
         categoryId:
           type: string
-          pattern: ^[1-9][0-9]*$
-          description: ID nội bộ dạng chuỗi để không mất chính xác số nguyên lớn.
+          pattern: '^(?:[1-9][0-9]{0,8}|1[0-9]{9}|20[0-9]{8}|21[0-3][0-9]{7}|214[0-6][0-9]{6}|2147[0-3][0-9]{5}|21474[0-7][0-9]{4}|214748[0-2][0-9]{3}|2147483[0-5][0-9]{2}|21474836[0-3][0-9]|214748364[0-7])$'
+          description: ID nội bộ dạng chuỗi Int32 trong phạm vi 1–2147483647.
           example: '123'
         price:
           type: integer
@@ -10359,16 +11052,40 @@ components:
           minimum: 1
           example: 350000
           description: VND nguyên, không dùng số thực.
+        discountPercent:
+          type: integer
+          minimum: 0
+          maximum: 100
+          default: 0
+          example: 15
+          description: Phần trăm ưu đãi do nhân viên cấu hình; 0 là không giảm.
+        isNew:
+          type: boolean
+          default: false
+          example: true
+          description: Nhân viên gắn hoặc bỏ nhãn New.
+        isBestSeller:
+          type: boolean
+          default: false
+          example: true
+          description: Nhân viên gắn hoặc bỏ nhãn Best Seller.
         description:
           type: string
           example: Mô tả sản phẩm
         imageFileIds:
           type: array
+          deprecated: true
+          description: Tương thích ngược; không gắn ảnh với màu. Không gửi cùng images.
           items:
             type: string
-            pattern: ^[1-9][0-9]*$
-            description: ID nội bộ dạng chuỗi để không mất chính xác số nguyên lớn.
+            pattern: '^(?:[1-9][0-9]{0,8}|1[0-9]{9}|20[0-9]{8}|21[0-3][0-9]{7}|214[0-6][0-9]{6}|2147[0-3][0-9]{5}|21474[0-7][0-9]{4}|214748[0-2][0-9]{3}|2147483[0-5][0-9]{2}|21474836[0-3][0-9]|214748364[0-7])$'
+            description: ID nội bộ dạng chuỗi Int32 trong phạm vi 1–2147483647.
             example: '123'
+        images:
+          type: array
+          description: Thứ tự ảnh trong danh sách quyết định thứ tự hiển thị. Mỗi màu tối đa 5 ảnh; không giới hạn tổng số ảnh.
+          items:
+            $ref: '#/components/schemas/ProductImageInput'
         status:
           type: string
           enum:
@@ -10376,6 +11093,7 @@ components:
           - HIDDEN
           - DISCONTINUED
           example: ACTIVE
+          description: STAFF được chọn ACTIVE khi tạo để sản phẩm hiển thị ngay trên website.
       required:
       - name
       - slug
@@ -10407,8 +11125,8 @@ components:
           example: AD10005
         categoryId:
           type: string
-          pattern: ^[1-9][0-9]*$
-          description: ID nội bộ dạng chuỗi để không mất chính xác số nguyên lớn.
+          pattern: '^(?:[1-9][0-9]{0,8}|1[0-9]{9}|20[0-9]{8}|21[0-3][0-9]{7}|214[0-6][0-9]{6}|2147[0-3][0-9]{5}|21474[0-7][0-9]{4}|214748[0-2][0-9]{3}|2147483[0-5][0-9]{2}|21474836[0-3][0-9]|214748364[0-7])$'
+          description: ID nội bộ dạng chuỗi Int32 trong phạm vi 1–2147483647.
           example: '123'
         price:
           type: integer
@@ -10416,16 +11134,37 @@ components:
           minimum: 1
           example: 350000
           description: VND nguyên, không dùng số thực.
+        discountPercent:
+          type: integer
+          minimum: 0
+          maximum: 100
+          example: 15
+          description: Cập nhật phần trăm ưu đãi; gửi 0 để bỏ ưu đãi.
+        isNew:
+          type: boolean
+          example: true
+          description: Nhân viên gắn hoặc bỏ nhãn New.
+        isBestSeller:
+          type: boolean
+          example: true
+          description: Nhân viên gắn hoặc bỏ nhãn Best Seller.
         description:
           type: string
           example: Mô tả sản phẩm
         imageFileIds:
           type: array
+          deprecated: true
+          description: Tương thích ngược; thay toàn bộ ảnh nhưng không gắn ảnh với màu. Không gửi cùng images.
           items:
             type: string
-            pattern: ^[1-9][0-9]*$
-            description: ID nội bộ dạng chuỗi để không mất chính xác số nguyên lớn.
+            pattern: '^(?:[1-9][0-9]{0,8}|1[0-9]{9}|20[0-9]{8}|21[0-3][0-9]{7}|214[0-6][0-9]{6}|2147[0-3][0-9]{5}|21474[0-7][0-9]{4}|214748[0-2][0-9]{3}|2147483[0-5][0-9]{2}|21474836[0-3][0-9]|214748364[0-7])$'
+            description: ID nội bộ dạng chuỗi Int32 trong phạm vi 1–2147483647.
             example: '123'
+        images:
+          type: array
+          description: Thay toàn bộ danh sách ảnh và màu liên kết. Mỗi màu tối đa 5 ảnh; không giới hạn tổng số ảnh.
+          items:
+            $ref: '#/components/schemas/ProductImageInput'
         status:
           type: string
           enum:
@@ -10437,13 +11176,53 @@ components:
       - version
       additionalProperties: false
       minProperties: 2
+    ProductImageInput:
+      type: object
+      properties:
+        fileId:
+          type: string
+          pattern: '^(?:[1-9][0-9]{0,8}|1[0-9]{9}|20[0-9]{8}|21[0-3][0-9]{7}|214[0-6][0-9]{6}|2147[0-3][0-9]{5}|21474[0-7][0-9]{4}|214748[0-2][0-9]{3}|2147483[0-5][0-9]{2}|21474836[0-3][0-9]|214748364[0-7])$'
+          description: ID file ảnh đã upload với mục đích PRODUCT.
+          example: '10'
+        colorId:
+          type: string
+          pattern: '^(?:[1-9][0-9]{0,8}|1[0-9]{9}|20[0-9]{8}|21[0-3][0-9]{7}|214[0-6][0-9]{6}|2147[0-3][0-9]{5}|21474[0-7][0-9]{4}|214748[0-2][0-9]{3}|2147483[0-5][0-9]{2}|21474836[0-3][0-9]|214748364[0-7])$'
+          description: ID màu liên kết với ảnh.
+          example: '2'
+      required:
+      - fileId
+      - colorId
+      additionalProperties: false
+    ProductImage:
+      type: object
+      properties:
+        fileId:
+          type: string
+          pattern: '^(?:[1-9][0-9]{0,8}|1[0-9]{9}|20[0-9]{8}|21[0-3][0-9]{7}|214[0-6][0-9]{6}|2147[0-3][0-9]{5}|21474[0-7][0-9]{4}|214748[0-2][0-9]{3}|2147483[0-5][0-9]{2}|21474836[0-3][0-9]|214748364[0-7])$'
+          description: ID file ảnh.
+          example: '10'
+        colorId:
+          type: string
+          nullable: true
+          pattern: '^(?:[1-9][0-9]{0,8}|1[0-9]{9}|20[0-9]{8}|21[0-3][0-9]{7}|214[0-6][0-9]{6}|2147[0-3][0-9]{5}|21474[0-7][0-9]{4}|214748[0-2][0-9]{3}|2147483[0-5][0-9]{2}|21474836[0-3][0-9]|214748364[0-7])$'
+          description: Màu của ảnh; null với ảnh cũ chưa gắn màu.
+          example: '2'
+        sortOrder:
+          type: integer
+          minimum: 0
+          example: 0
+      required:
+      - fileId
+      - colorId
+      - sortOrder
+      additionalProperties: false
     VariantCreate:
       type: object
       properties:
         colorId:
           type: string
-          pattern: ^[1-9][0-9]*$
-          description: ID nội bộ dạng chuỗi để không mất chính xác số nguyên lớn.
+          pattern: '^(?:[1-9][0-9]{0,8}|1[0-9]{9}|20[0-9]{8}|21[0-3][0-9]{7}|214[0-6][0-9]{6}|2147[0-3][0-9]{5}|21474[0-7][0-9]{4}|214748[0-2][0-9]{3}|2147483[0-5][0-9]{2}|21474836[0-3][0-9]|214748364[0-7])$'
+          description: ID nội bộ dạng chuỗi Int32 trong phạm vi 1–2147483647.
           example: '123'
         sizeCode:
           type: string
@@ -10504,8 +11283,8 @@ components:
       properties:
         id:
           type: string
-          pattern: ^[1-9][0-9]*$
-          description: ID nội bộ dạng chuỗi để không mất chính xác số nguyên lớn.
+          pattern: '^(?:[1-9][0-9]{0,8}|1[0-9]{9}|20[0-9]{8}|21[0-3][0-9]{7}|214[0-6][0-9]{6}|2147[0-3][0-9]{5}|21474[0-7][0-9]{4}|214748[0-2][0-9]{3}|2147483[0-5][0-9]{2}|21474836[0-3][0-9]|214748364[0-7])$'
+          description: ID nội bộ dạng chuỗi Int32 trong phạm vi 1–2147483647.
           example: '123'
         name:
           type: string
@@ -10518,8 +11297,8 @@ components:
           example: PRODUCT
         scopeId:
           type: string
-          pattern: ^[1-9][0-9]*$
-          description: ID nội bộ dạng chuỗi để không mất chính xác số nguyên lớn.
+          pattern: '^(?:[1-9][0-9]{0,8}|1[0-9]{9}|20[0-9]{8}|21[0-3][0-9]{7}|214[0-6][0-9]{6}|2147[0-3][0-9]{5}|21474[0-7][0-9]{4}|214748[0-2][0-9]{3}|2147483[0-5][0-9]{2}|21474836[0-3][0-9]|214748364[0-7])$'
+          description: ID nội bộ dạng chuỗi Int32 trong phạm vi 1–2147483647.
           example: '123'
         unit:
           type: string
@@ -10562,8 +11341,8 @@ components:
           example: PRODUCT
         scopeId:
           type: string
-          pattern: ^[1-9][0-9]*$
-          description: ID nội bộ dạng chuỗi để không mất chính xác số nguyên lớn.
+          pattern: '^(?:[1-9][0-9]{0,8}|1[0-9]{9}|20[0-9]{8}|21[0-3][0-9]{7}|214[0-6][0-9]{6}|2147[0-3][0-9]{5}|21474[0-7][0-9]{4}|214748[0-2][0-9]{3}|2147483[0-5][0-9]{2}|21474836[0-3][0-9]|214748364[0-7])$'
+          description: ID nội bộ dạng chuỗi Int32 trong phạm vi 1–2147483647.
           example: '123'
         unit:
           type: string
@@ -10605,8 +11384,8 @@ components:
           example: PRODUCT
         scopeId:
           type: string
-          pattern: ^[1-9][0-9]*$
-          description: ID nội bộ dạng chuỗi để không mất chính xác số nguyên lớn.
+          pattern: '^(?:[1-9][0-9]{0,8}|1[0-9]{9}|20[0-9]{8}|21[0-3][0-9]{7}|214[0-6][0-9]{6}|2147[0-3][0-9]{5}|21474[0-7][0-9]{4}|214748[0-2][0-9]{3}|2147483[0-5][0-9]{2}|21474836[0-3][0-9]|214748364[0-7])$'
+          description: ID nội bộ dạng chuỗi Int32 trong phạm vi 1–2147483647.
           example: '123'
         unit:
           type: string
@@ -12463,11 +13242,6 @@ components:
           type: string
           pattern: ^\+?[0-9]{9,15}$
           example: 0901234567
-        password:
-          type: string
-          writeOnly: true
-          minLength: 1
-          example: MatKhauNoiBo!2026
         role:
           type: string
           enum:
@@ -12477,7 +13251,7 @@ components:
       required:
       - fullName
       - email
-      - password
+      - phone
       - role
       additionalProperties: false
     AccountRoleUpdate:

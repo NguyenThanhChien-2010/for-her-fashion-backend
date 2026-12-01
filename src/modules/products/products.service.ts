@@ -15,7 +15,10 @@ import {
 } from '@prisma/client';
 
 import { PrismaService } from '../prisma/prisma.service';
-import { IdempotencyService } from '../../common/services/idempotency.service';
+import {
+  hashIdempotencyRequest,
+  IdempotencyService,
+} from '../../common/services/idempotency.service';
 import {
   apiErrorPayload,
   ErrorCode,
@@ -23,6 +26,7 @@ import {
 
 import { ProductCreateDto } from './dto/product-create.dto';
 import { ProductPatchDto } from './dto/product-patch.dto';
+import { ProductImageDto } from './dto/product-image.dto';
 
 export interface ProductRequester {
   id: number | string;
@@ -36,10 +40,20 @@ export interface ProductResponse {
   baseCode: string;
   categoryId: string;
   price: number;
+  discountPercent: number;
+  isNew: boolean;
+  isBestSeller: boolean;
   description?: string;
   status: ProductStatus;
   imageFileIds: string[];
+  images?: ProductImageResponse[];
   version: number;
+}
+
+export interface ProductImageResponse {
+  fileId: string;
+  colorId: string | null;
+  sortOrder: number;
 }
 
 export interface PaginatedProducts {
@@ -54,6 +68,12 @@ export interface PaginatedProducts {
 type ProductWithImages = Product & {
   images: ProductImage[];
 };
+
+interface ProductImageInput {
+  fileId: number;
+  colorId: number | null;
+  sortOrder: number;
+}
 
 @Injectable()
 export class ProductsService {
@@ -124,6 +144,9 @@ export class ProductsService {
       baseCode: product.baseCode,
       categoryId: String(product.categoryId),
       price: Number(product.price),
+      discountPercent: product.discountPercent,
+      isNew: product.isNew,
+      isBestSeller: product.isBestSeller,
       ...(product.description !== null
         ? { description: product.description }
         : {}),
@@ -131,6 +154,18 @@ export class ProductsService {
       imageFileIds: product.images.map((image) =>
         String(image.fileId),
       ),
+      ...(product.images.some((image) => image.colorId !== null)
+        ? {
+            images: product.images.map((image) => ({
+              fileId: String(image.fileId),
+              colorId:
+                image.colorId === null
+                  ? null
+                  : String(image.colorId),
+              sortOrder: image.sortOrder,
+            })),
+          }
+        : {}),
       version: product.version,
     };
   }
@@ -169,9 +204,21 @@ export class ProductsService {
     const allowed = new Set([
       'version',
       'name',
+      'categoryId',
+      'discountPercent',
       'description',
       'imageFileIds',
+      'images',
+      'isNew',
+      'isBestSeller',
+      'status',
     ]);
+
+    if (dto.status === 'ACTIVE') {
+      throw this.forbidden(
+        'STAFF không được kích hoạt sản phẩm.',
+      );
+    }
 
     // Chỉ kiểm tra trường có giá trị thực sự.
     for (const [key, value] of Object.entries(dto)) {
@@ -215,6 +262,84 @@ export class ProductsService {
 
   private parseFileIds(values: string[]): number[] {
     return values.map((value) => this.parseId(value));
+  }
+
+  private parseProductImages(
+    images: ProductImageDto[] | undefined,
+    imageFileIds: string[] | undefined,
+  ): ProductImageInput[] | undefined {
+    if (images !== undefined && imageFileIds !== undefined) {
+      throw this.badRequest(
+        'Chỉ gửi images hoặc imageFileIds, không gửi đồng thời cả hai.',
+      );
+    }
+
+    const parsedImages =
+      images?.map((image, sortOrder) => ({
+        fileId: this.parseId(image.fileId),
+        colorId: this.parseId(image.colorId),
+        sortOrder,
+      })) ??
+      (imageFileIds === undefined
+        ? undefined
+        : this.parseFileIds(imageFileIds).map(
+            (fileId, sortOrder) => ({
+              fileId,
+              colorId: null,
+              sortOrder,
+            }),
+          ));
+
+    if (parsedImages !== undefined) {
+      const imagesPerColor = new Map<number, number>();
+
+      for (const image of parsedImages) {
+        if (image.colorId === null) {
+          continue;
+        }
+
+        const count = (imagesPerColor.get(image.colorId) ?? 0) + 1;
+        imagesPerColor.set(image.colorId, count);
+
+        if (count > 5) {
+          throw this.badRequest(
+            'Mỗi màu chỉ được gắn tối đa 5 ảnh.',
+          );
+        }
+      }
+    }
+
+    return parsedImages;
+  }
+
+  private async validateProductImages(
+    tx: Prisma.TransactionClient,
+    images: ProductImageInput[],
+  ): Promise<void> {
+    await this.validateFiles(
+      tx,
+      images.map((image) => image.fileId),
+    );
+
+    const colorIds = [
+      ...new Set(
+        images.flatMap((image) =>
+          image.colorId === null ? [] : [image.colorId],
+        ),
+      ),
+    ];
+
+    if (colorIds.length === 0) {
+      return;
+    }
+
+    const count = await tx.color.count({
+      where: { id: { in: colorIds } },
+    });
+
+    if (count !== colorIds.length) {
+      throw this.notFound('Một hoặc nhiều màu ảnh không tồn tại.');
+    }
   }
 
   private handlePrismaError(error: unknown): never {
@@ -295,7 +420,7 @@ export class ProductsService {
     idempotencyKey: string,
     requester: ProductRequester,
   ): Promise<ProductResponse> {
-    this.assertAdmin(requester);
+    this.assertManagementRole(requester);
 
     const name = dto.name.trim();
     const slug = dto.slug.trim();
@@ -309,7 +434,8 @@ export class ProductsService {
 
     const categoryId = this.parseId(dto.categoryId);
     const actorId = this.parseId(String(requester.id));
-    const fileIds = this.parseFileIds(dto.imageFileIds ?? []);
+    const productImages =
+      this.parseProductImages(dto.images, dto.imageFileIds) ?? [];
 
     try {
       const result = await this.idempotency.execute(
@@ -326,7 +452,7 @@ export class ProductsService {
             throw this.notFound('Danh mục không tồn tại.');
           }
 
-          await this.validateFiles(tx, fileIds);
+          await this.validateProductImages(tx, productImages);
 
           const existing = await tx.product.findFirst({
             where: {
@@ -348,12 +474,16 @@ export class ProductsService {
               baseCode,
               categoryId,
               price: new Prisma.Decimal(dto.price),
+              discountPercent: dto.discountPercent ?? 0,
+              isNew: dto.isNew ?? false,
+              isBestSeller: dto.isBestSeller ?? false,
               description: dto.description ?? null,
               status: ProductStatus[dto.status],
               images: {
-                create: fileIds.map((fileId, index) => ({
-                  fileId,
-                  sortOrder: index,
+                create: productImages.map((image) => ({
+                  fileId: image.fileId,
+                  colorId: image.colorId,
+                  sortOrder: image.sortOrder,
                 })),
               },
             },
@@ -381,6 +511,25 @@ export class ProductsService {
             data: response as unknown as Prisma.JsonObject,
           };
         },
+        hashIdempotencyRequest({
+          name,
+          slug,
+          baseCode,
+          categoryId,
+          price: dto.price,
+          discountPercent: dto.discountPercent ?? 0,
+          isNew: dto.isNew ?? false,
+          isBestSeller: dto.isBestSeller ?? false,
+          description: dto.description ?? null,
+          ...(dto.images === undefined
+            ? {
+                imageFileIds: productImages.map(
+                  (image) => image.fileId,
+                ),
+              }
+            : { images: productImages }),
+          status: dto.status,
+        }),
       );
 
       return result as unknown as ProductResponse;
@@ -464,6 +613,18 @@ export class ProductsService {
       data.price = new Prisma.Decimal(dto.price);
     }
 
+    if (dto.discountPercent !== undefined) {
+      data.discountPercent = dto.discountPercent;
+    }
+
+    if (dto.isNew !== undefined) {
+      data.isNew = dto.isNew;
+    }
+
+    if (dto.isBestSeller !== undefined) {
+      data.isBestSeller = dto.isBestSeller;
+    }
+
     if (dto.description !== undefined) {
       data.description = dto.description;
     }
@@ -472,10 +633,10 @@ export class ProductsService {
       data.status = ProductStatus[dto.status];
     }
 
-    const fileIds =
-      dto.imageFileIds !== undefined
-        ? this.parseFileIds(dto.imageFileIds)
-        : undefined;
+    const productImages = this.parseProductImages(
+      dto.images,
+      dto.imageFileIds,
+    );
 
     try {
       return await this.prisma.$transaction(async (tx) => {
@@ -537,8 +698,8 @@ export class ProductsService {
           }
         }
 
-        if (fileIds !== undefined) {
-          await this.validateFiles(tx, fileIds);
+        if (productImages !== undefined) {
+          await this.validateProductImages(tx, productImages);
         }
 
         const updatedCount = await tx.product.updateMany({
@@ -555,17 +716,18 @@ export class ProductsService {
           );
         }
 
-        if (fileIds !== undefined) {
+        if (productImages !== undefined) {
           await tx.productImage.deleteMany({
             where: { productId: id },
           });
 
-          if (fileIds.length > 0) {
+          if (productImages.length > 0) {
             await tx.productImage.createMany({
-              data: fileIds.map((fileId, index) => ({
+              data: productImages.map((image) => ({
                 productId: id,
-                fileId,
-                sortOrder: index,
+                fileId: image.fileId,
+                colorId: image.colorId,
+                sortOrder: image.sortOrder,
               })),
             });
           }
@@ -655,10 +817,11 @@ export class ProductsService {
             product._count.images > 0 ||
             product._count.wishlist > 0 ||
             product._count.reviews > 0 ||
-            product.ratingStats !== null
+            product.ratingStats !== null ||
+            product.sizeChartId !== null
           ) {
             throw this.conflict(
-              'Không thể xóa sản phẩm còn biến thể, ảnh hoặc tham chiếu khác. Hãy chuyển sang HIDDEN hoặc DISCONTINUED.',
+              'Không thể xóa sản phẩm còn biến thể, ảnh, bảng số đo hoặc tham chiếu khác. Hãy chuyển sang HIDDEN hoặc DISCONTINUED.',
             );
           }
 
@@ -667,6 +830,7 @@ export class ProductsService {
             where: {
               id,
               version: expectedVersion,
+              sizeChartId: null,
             },
           });
 

@@ -13,11 +13,13 @@ const CONTRACT_M01_PATHS = [
   '/auth/login',
   '/auth/password/forgot',
   '/auth/password/reset',
+  '/auth/internal-accounts/accept-invitation',
   '/auth/refresh',
   '/auth/logout',
   '/me',
   '/admin/auth/login',
   '/admin/accounts',
+  '/admin/accounts/{accountId}/invitations/resend',
   '/admin/accounts/{accountId}',
   '/admin/accounts/{accountId}/role',
   '/admin/accounts/{accountId}/status',
@@ -91,15 +93,51 @@ describe('Swagger contract alignment (M01 + Shared)', () => {
     const schema = schemaName ? document.components?.schemas?.[schemaName] : undefined;
 
     expect(schema).toMatchObject({
-      required: ['fullName', 'email', 'password', 'passwordConfirmation'],
+      required: ['fullName', 'email', 'phone', 'dateOfBirth', 'password', 'passwordConfirmation'],
       properties: {
         fullName: expect.any(Object),
         email: expect.any(Object),
+        phone: expect.any(Object),
+        dateOfBirth: expect.any(Object),
         password: expect.any(Object),
         passwordConfirmation: expect.any(Object),
       },
     });
-    expect(schema).not.toHaveProperty('properties.phone');
+  });
+
+  it('documents phone as required for internal account creation', () => {
+    const createAccount = document.paths['/api/v1/admin/accounts']?.post;
+    const requestBody = createAccount?.requestBody as
+      | { content?: { 'application/json'?: { schema?: { $ref?: string } } } }
+      | undefined;
+    const schemaName = requestBody?.content?.['application/json']?.schema?.$ref?.split('/').pop();
+    const schema = schemaName ? document.components?.schemas?.[schemaName] : undefined;
+
+    expect(schema).toMatchObject({
+      required: ['fullName', 'email', 'phone', 'role'],
+      properties: { phone: expect.any(Object) },
+    });
+    expect((schema as { properties?: Record<string, unknown> } | undefined)?.properties).not.toHaveProperty(
+      'password',
+    );
+  });
+
+  it('documents the one-time invitation password setup request', () => {
+    const setup = document.paths['/api/v1/auth/internal-accounts/accept-invitation']?.post;
+    const requestBody = setup?.requestBody as
+      | { content?: { 'application/json'?: { schema?: { $ref?: string } } } }
+      | undefined;
+    const schemaName = requestBody?.content?.['application/json']?.schema?.$ref?.split('/').pop();
+    const schema = schemaName ? document.components?.schemas?.[schemaName] : undefined;
+
+    expect(schema).toMatchObject({
+      required: ['token', 'password', 'passwordConfirmation'],
+      properties: {
+        token: expect.any(Object),
+        password: expect.any(Object),
+        passwordConfirmation: expect.any(Object),
+      },
+    });
   });
 
   it('documents 204 for logout with no success body', () => {
@@ -111,6 +149,33 @@ describe('Swagger contract alignment (M01 + Shared)', () => {
     const login = document.paths['/api/v1/auth/login']?.post;
     const response = login?.responses['200'] as { headers?: Record<string, unknown> } | undefined;
     expect(response?.headers?.['X-Request-ID']).toBeDefined();
+  });
+
+  it('documents the M03 inventory filters and fields used by its UI', () => {
+    const inventory = document.paths['/api/v1/admin/inventory']?.get as
+      | { parameters?: Array<{ name: string }> }
+      | undefined;
+    const parameterNames = (inventory?.parameters ?? []).map(
+      (parameter) => parameter.name,
+    );
+
+    expect(parameterNames).toEqual(
+      expect.arrayContaining([
+        'stockStatus',
+        'syncStatus',
+        'lastConfirmedFrom',
+        'lastConfirmedTo',
+      ]),
+    );
+
+    expect(document.components?.schemas?.AdminInventoryItemDto).toMatchObject({
+      properties: {
+        productName: expect.any(Object),
+        colorName: expect.any(Object),
+        sizeCode: expect.any(Object),
+        pendingEffectCount: expect.any(Object),
+      },
+    });
   });
 
   it('serves a document covering at least the M01 + Shared surface', async () => {

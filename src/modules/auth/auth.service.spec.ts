@@ -74,12 +74,14 @@ function deps() {
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       findUnique: jest.fn(),
     },
+    memberProfile: { create: jest.fn() },
     authToken: { create: jest.fn(), updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
     authSession: {
       create: jest.fn().mockResolvedValue({ id: 10 }),
       update: jest.fn(),
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
+    auditLog: { create: jest.fn().mockResolvedValue({ id: 99 }) },
   };
   const prisma = {
     user: { findUnique: jest.fn(), findFirst: jest.fn(), create: jest.fn(), updateMany: jest.fn() },
@@ -145,11 +147,17 @@ describe('AuthService', () => {
     await expect(
       d.service.register({
         email: user().email,
+        phone: '0901234567',
+        dateOfBirth: '1998-06-15',
         password: 'Password1!',
         fullName: 'A',
         passwordConfirmation: 'Password1!',
       }),
     ).rejects.toBeInstanceOf(ConflictException);
+    expect(d.prisma.user.findFirst).toHaveBeenCalledWith({
+      where: { OR: [{ email: user().email }, { phone: '0901234567' }] },
+      select: { id: true },
+    });
   });
 
   it('creates a PENDING_VERIFICATION account with a VERIFY_EMAIL token', async () => {
@@ -159,6 +167,8 @@ describe('AuthService', () => {
     await expect(
       d.service.register({
         email: 'new@example.com',
+        phone: '0901234568',
+        dateOfBirth: '1998-06-15',
         password: 'Password1!',
         fullName: 'A',
         passwordConfirmation: 'Password1!',
@@ -172,7 +182,18 @@ describe('AuthService', () => {
         data: expect.objectContaining({ type: AuthTokenType.VERIFY_EMAIL, userId: 2 }),
       }),
     );
-    expect(d.events.emit).toHaveBeenCalledWith('auth.email_verification', expect.objectContaining({ userId: 2 }));
+    expect(d.tx.user.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ phone: '0901234568' }),
+      }),
+    );
+    expect(d.tx.memberProfile.create).toHaveBeenCalledWith({
+      data: { userId: 2, dateOfBirth: new Date('1998-06-15T00:00:00.000Z') },
+    });
+    expect(d.events.emit).toHaveBeenCalledWith(
+      'auth.email_verification',
+      expect.objectContaining({ userId: 2, email: 'new@example.com', token: expect.any(String) }),
+    );
   });
 
   it('confirms email by setting emailVerifiedAt and consuming the token', async () => {
@@ -245,6 +266,16 @@ describe('AuthService', () => {
     ).rejects.toBeInstanceOf(UnauthorizedException);
   });
 
+  it('rejects login for an invited account before password verification', async () => {
+    const d = deps();
+    d.prisma.user.findUnique.mockResolvedValue(
+      user({ passwordHash: null, emailVerifiedAt: null, role: UserRole.STAFF }),
+    );
+    await expect(
+      d.service.login({ identifier: 'a@example.com', password: 'StrongPass@123' }),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
+  });
+
   it('issues Bearer tokens with account payload and creates an AuthSession', async () => {
     const d = deps();
     const hash = await argon2.hash('MatKhauMinhHoa!2026', { type: argon2.argon2id });
@@ -260,16 +291,24 @@ describe('AuthService', () => {
   });
 
   it.each([UserRole.STAFF, UserRole.ADMIN])(
-    'rejects %s accounts on the customer login endpoint with 403',
+    'allows %s accounts to use shared login and returns their role',
     async (role) => {
       const d = deps();
       const hash = await argon2.hash('MatKhauMinhHoa!2026', { type: argon2.argon2id });
       d.prisma.user.findUnique.mockResolvedValue(user({ passwordHash: hash, role }));
 
-      await expect(
-        d.service.login({ identifier: user().email, password: 'MatKhauMinhHoa!2026' }),
-      ).rejects.toBeInstanceOf(ForbiddenException);
-      expect(d.prisma.authSession.create).not.toHaveBeenCalled();
+      const tokens = await d.service.login({
+        identifier: user().email,
+        password: 'MatKhauMinhHoa!2026',
+      });
+
+      expect(tokens.account.role).toBe(role);
+      expect(d.prisma.authSession.create).toHaveBeenCalled();
+      expect(d.prisma.auditLog.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ action: 'ADMIN_LOGIN' }),
+        }),
+      );
     },
   );
 
@@ -513,7 +552,7 @@ describe('AuthService', () => {
     );
     expect(d.events.emit).toHaveBeenCalledWith(
       'auth.email_verification',
-      expect.objectContaining({ userId: 1 }),
+      expect.objectContaining({ userId: 1, email: 'a@example.com', token: expect.any(String) }),
     );
   });
 
@@ -546,7 +585,7 @@ describe('AuthService', () => {
 
   it('issues a RESET_PASSWORD token on forgot-password for a known email', async () => {
     const d = deps();
-    d.prisma.user.findUnique.mockResolvedValue(user());
+    d.prisma.user.findUnique.mockResolvedValue(user({ passwordHash: 'stored-password-hash' }));
     await expect(d.service.forgotPassword({ email: 'a@example.com' })).resolves.toEqual({
       status: 'ACCEPTED',
       message: 'Yêu cầu đã được ghi nhận.',
@@ -560,6 +599,71 @@ describe('AuthService', () => {
       'auth.password_reset',
       expect.objectContaining({ userId: 1 }),
     );
+  });
+
+  it('does not issue a reset token for an internal account that has not set a password', async () => {
+    const d = deps();
+    d.prisma.user.findUnique.mockResolvedValue(
+      user({ passwordHash: null, emailVerifiedAt: null, role: UserRole.STAFF }),
+    );
+
+    await d.service.forgotPassword({ email: 'a@example.com' });
+
+    expect(d.tx.authToken.create).not.toHaveBeenCalled();
+    expect(d.events.emit).not.toHaveBeenCalled();
+  });
+
+  it('accepts an internal invitation once and sets password and verified email atomically', async () => {
+    const d = deps();
+    d.prisma.authToken.findUnique.mockResolvedValue({
+      ...authTokenRecord(AuthTokenType.SET_PASSWORD, { id: 12, userId: 8 }),
+      user: {
+        role: UserRole.STAFF,
+        status: UserStatus.ACTIVE,
+        emailVerifiedAt: null,
+        passwordHash: null,
+      },
+    });
+
+    await expect(
+      d.service.completeInternalAccountSetup({
+        token: 'raw-invitation-token',
+        password: 'StrongPass@123',
+        passwordConfirmation: 'StrongPass@123',
+      }),
+    ).resolves.toEqual({
+      status: 'COMPLETED',
+      message: 'Thiết lập mật khẩu thành công. Bạn có thể đăng nhập.',
+    });
+
+    expect(d.tx.authToken.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ id: 12, type: AuthTokenType.SET_PASSWORD }),
+        data: { usedAt: expect.any(Date) },
+      }),
+    );
+    expect(d.tx.user.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ id: 8, passwordHash: null, emailVerifiedAt: null }),
+        data: expect.objectContaining({ passwordHash: expect.any(String), emailVerifiedAt: expect.any(Date) }),
+      }),
+    );
+    expect(d.tx.authSession.updateMany).toHaveBeenCalled();
+    expect(d.tx.auditLog.create).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ action: 'INTERNAL_ACCOUNT_SETUP' }) }),
+    );
+  });
+
+  it('rejects an internal invitation when password confirmation differs', async () => {
+    const d = deps();
+    await expect(
+      d.service.completeInternalAccountSetup({
+        token: 'raw-invitation-token',
+        password: 'StrongPass@123',
+        passwordConfirmation: 'DifferentPass@123',
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(d.prisma.authToken.findUnique).not.toHaveBeenCalled();
   });
 
   it('maps LOCKED status and missing emailVerifiedAt into the contract Account', () => {

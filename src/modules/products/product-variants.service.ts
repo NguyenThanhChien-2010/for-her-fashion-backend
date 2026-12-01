@@ -137,11 +137,14 @@ export class ProductVariantsService {
     // 1. PHÂN QUYỀN
     // ========================================
 
-    if (requester.role !== UserRole.ADMIN) {
+    if (
+      requester.role !== UserRole.ADMIN &&
+      requester.role !== UserRole.STAFF
+    ) {
       throw new ForbiddenException(
         apiErrorPayload(
           ErrorCode.FORBIDDEN,
-          'Chỉ ADMIN được tạo biến thể.',
+          'Bạn không có quyền tạo biến thể.',
         ),
       );
     }
@@ -320,6 +323,12 @@ export class ProductVariantsService {
                 isActive: true,
               },
             });
+
+          await tx.inventory.create({
+            data: {
+              variantId: created.id,
+            },
+          });
 
           // ==================================
           // 8. RESPONSE THEO OPENAPI

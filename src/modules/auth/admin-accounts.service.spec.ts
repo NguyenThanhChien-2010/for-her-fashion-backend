@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
-import { User, UserRole, UserStatus } from '@prisma/client';
+import { AuthTokenType, User, UserRole, UserStatus } from '@prisma/client';
 import { AdminAccountsService } from './admin-accounts.service';
 import { AuthService } from './auth.service';
 
@@ -30,6 +30,10 @@ function deps() {
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
     authSession: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+    authToken: {
+      create: jest.fn().mockResolvedValue({ id: 7 }),
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+    },
     auditLog: { create: jest.fn().mockResolvedValue({ id: 1 }) },
   };
   const prisma = {
@@ -61,15 +65,18 @@ function deps() {
     ),
   };
   const logger = { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() };
+  const events = { emit: jest.fn() };
   return {
     prisma,
     tx,
     logger,
+    events,
     idempotency,
     service: new AdminAccountsService(
       prisma as never,
       auth,
       idempotency as never,
+      events as never,
       logger as never,
     ),
   };
@@ -208,26 +215,41 @@ describe('AdminAccountsService', () => {
     expect(d.prisma.user.findFirst).not.toHaveBeenCalled();
   });
 
-  it('creates an internal account as ACTIVE and email-verified', async () => {
+  it('creates an internal account pending setup and sends an invitation', async () => {
     const d = deps();
-    d.tx.user.create.mockResolvedValue(accountRow({ role: UserRole.ADMIN, createdBy: 1 }));
+    d.tx.user.create.mockResolvedValue(
+      accountRow({ passwordHash: null, emailVerifiedAt: null, role: UserRole.ADMIN, createdBy: 1 }),
+    );
     const result = await d.service.create(
       {
         fullName: 'Nhân viên mới',
         email: 'new@example.com',
-        password: 'MatKhauNoiBo!2026',
+        phone: '0901234567',
         role: 'ADMIN',
       },
       'idempotency-key-123456',
       { id: '1' },
     );
-    expect(result.role).toBe(UserRole.ADMIN);
+    expect(result).toMatchObject({ role: UserRole.ADMIN, status: 'PENDING_VERIFICATION', emailVerified: false });
+    expect(result).not.toHaveProperty('passwordHash');
     expect(d.tx.user.create).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
+          emailVerifiedAt: null,
+          phone: '0901234567',
           role: UserRole.ADMIN,
           status: UserStatus.ACTIVE,
-          emailVerifiedAt: expect.any(Date),
+        }),
+      }),
+    );
+    expect(d.tx.user.create.mock.calls[0][0].data).not.toHaveProperty('passwordHash');
+    expect(d.tx.authToken.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          userId: 2,
+          type: AuthTokenType.SET_PASSWORD,
+          expiresAt: expect.any(Date),
+          tokenHash: expect.any(String),
         }),
       }),
     );
@@ -242,25 +264,65 @@ describe('AdminAccountsService', () => {
     });
     expect(d.prisma.user.create).not.toHaveBeenCalled();
     expect(d.prisma.user.findFirst).not.toHaveBeenCalled();
+    expect(d.events.emit).toHaveBeenCalledWith(
+      'auth.internal_account_invitation',
+      expect.objectContaining({ userId: 2, email: 'new@example.com', token: expect.any(String) }),
+    );
     expect(d.idempotency.execute).toHaveBeenCalledWith(
       '1',
       'idempotency-key-123456',
       'admin.accounts.create',
       expect.any(Function),
+      expect.any(String),
     );
   });
 
-  it('rejects duplicate email when creating an internal account', async () => {
+  it('checks duplicate email and phone when creating an internal account', async () => {
     const d = deps();
     d.tx.user.findFirst.mockResolvedValue({ id: 99 });
     await expect(
       d.service.create(
-        { fullName: 'A', email: 'dup@example.com', password: 'MatKhauNoiBo!2026', role: 'STAFF' },
+        {
+          fullName: 'A',
+          email: 'dup@example.com',
+          phone: '0901234567',
+          role: 'STAFF',
+        },
         'idempotency-key-123456',
         { id: '1' },
       ),
     ).rejects.toBeInstanceOf(ConflictException);
+    expect(d.tx.user.findFirst).toHaveBeenCalledWith({
+      where: { OR: [{ email: 'dup@example.com' }, { phone: '0901234567' }] },
+      select: { id: true },
+    });
     expect(d.tx.user.create).not.toHaveBeenCalled();
     expect(d.tx.auditLog.create).not.toHaveBeenCalled();
+  });
+
+  it('resends a setup invitation and revokes the previous token', async () => {
+    const d = deps();
+    d.prisma.user.findFirst.mockResolvedValue({ id: 2, email: 'target@example.com' });
+
+    await expect(d.service.resendInvitation('2', '1')).resolves.toMatchObject({ status: 'ACCEPTED' });
+
+    expect(d.tx.authToken.updateMany).toHaveBeenCalledWith({
+      where: {
+        userId: 2,
+        type: AuthTokenType.SET_PASSWORD,
+        usedAt: null,
+        revokedAt: null,
+      },
+      data: { revokedAt: expect.any(Date) },
+    });
+    expect(d.tx.authToken.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ userId: 2, type: AuthTokenType.SET_PASSWORD }),
+      }),
+    );
+    expect(d.events.emit).toHaveBeenCalledWith(
+      'auth.internal_account_invitation',
+      expect.objectContaining({ userId: 2, email: 'target@example.com', token: expect.any(String) }),
+    );
   });
 });

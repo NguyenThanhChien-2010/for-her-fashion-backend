@@ -7,13 +7,16 @@ import {
   MinLength,
 } from 'class-validator';
 
+import { POSITIVE_INT32_ID_PATTERN } from '../../../common/validators/positive-int32-id';
+
 export class VariantCreateDto {
   @ApiProperty({
     example: '1',
-    description: 'ID màu chuẩn dạng chuỗi số nguyên dương.',
+    description: 'ID màu chuẩn dạng chuỗi Int32 dương.',
+    pattern: POSITIVE_INT32_ID_PATTERN.source,
   })
   @IsString()
-  @Matches(/^[1-9][0-9]*$/)
+  @Matches(POSITIVE_INT32_ID_PATTERN)
   colorId!: string;
 
   @ApiProperty({

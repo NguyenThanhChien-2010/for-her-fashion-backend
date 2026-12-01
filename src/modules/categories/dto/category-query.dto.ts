@@ -8,11 +8,13 @@ export class CategoryQueryDto {
     example: 1,
     default: 1,
     minimum: 1,
+    maximum: Number.MAX_SAFE_INTEGER,
   })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(1)
+  @Max(Number.MAX_SAFE_INTEGER)
   page?: number;
 
   @ApiPropertyOptional({

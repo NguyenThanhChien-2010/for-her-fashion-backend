@@ -14,6 +14,8 @@ import {
   ValidateNested,
 } from 'class-validator';
 
+import { POSITIVE_INT32_ID_PATTERN } from '../../../common/validators/positive-int32-id';
+
 export class SizeChartRowDto {
   @ApiProperty({ example: 'M' })
   @IsString()
@@ -48,9 +50,13 @@ export class SizeChartCreateDto {
   @IsIn(['PRODUCT', 'GROUP'])
   scopeType!: 'PRODUCT' | 'GROUP';
 
-  @ApiProperty({ example: '3' })
+  @ApiProperty({
+    example: '3',
+    description: 'ID sản phẩm hoặc nhóm dạng chuỗi Int32 dương.',
+    pattern: POSITIVE_INT32_ID_PATTERN.source,
+  })
   @IsString()
-  @Matches(/^[1-9][0-9]*$/)
+  @Matches(POSITIVE_INT32_ID_PATTERN)
   scopeId!: string;
 
   @ApiProperty({

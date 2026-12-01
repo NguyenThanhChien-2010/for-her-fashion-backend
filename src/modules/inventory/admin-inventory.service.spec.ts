@@ -62,6 +62,10 @@ describe('BE-02 M03 AdminInventoryService', () => {
   ) => ({
     id: 1,
     sku: 'M03-RED-M',
+    sizeCode: 'S',
+    colorDisplayLabel: null,
+    product: { name: 'Áo dài Mộc Tâm' },
+    color: { name: 'Đỏ' },
     inventory: makeInventory(),
     ...overrides,
   });
@@ -86,6 +90,9 @@ describe('BE-02 M03 AdminInventoryService', () => {
         _sum: {
           delta: -2,
         },
+        _count: {
+          _all: 1,
+        },
       },
     ]);
 
@@ -106,8 +113,12 @@ describe('BE-02 M03 AdminInventoryService', () => {
         {
           variantId: '1',
           sku: 'M03-RED-M',
+          productName: 'Áo dài Mộc Tâm',
+          colorName: 'Đỏ',
+          sizeCode: 'S',
           availableQuantity: 8,
           sourceQuantity: 10,
+          pendingEffectCount: 1,
           pendingDelta: -2,
           syncStatus: SyncState.PENDING,
           lastConfirmedAt:
@@ -138,6 +149,18 @@ describe('BE-02 M03 AdminInventoryService', () => {
         select: {
           id: true,
           sku: true,
+          sizeCode: true,
+          colorDisplayLabel: true,
+          product: {
+            select: {
+              name: true,
+            },
+          },
+          color: {
+            select: {
+              name: true,
+            },
+          },
           inventory: {
             select: {
               quantity: true,
@@ -323,11 +346,17 @@ describe('BE-02 M03 AdminInventoryService', () => {
         _sum: {
           delta: -2,
         },
+        _count: {
+          _all: 1,
+        },
       },
       {
         variantId: 2,
         _sum: {
           delta: 2,
+        },
+        _count: {
+          _all: 2,
         },
       },
     ]);
@@ -338,22 +367,26 @@ describe('BE-02 M03 AdminInventoryService', () => {
       result.items.map((item) => ({
         id: item.variantId,
         quantity: item.availableQuantity,
+        pendingEffectCount: item.pendingEffectCount,
         pendingDelta: item.pendingDelta,
       })),
     ).toEqual([
       {
         id: '1',
         quantity: 8,
+        pendingEffectCount: 1,
         pendingDelta: -2,
       },
       {
         id: '2',
         quantity: 12,
+        pendingEffectCount: 2,
         pendingDelta: 2,
       },
       {
         id: '3',
         quantity: 8,
+        pendingEffectCount: 0,
         pendingDelta: 0,
       },
     ]);
@@ -379,7 +412,56 @@ describe('BE-02 M03 AdminInventoryService', () => {
         _sum: {
           delta: true,
         },
+        _count: {
+          _all: true,
+        },
       });
+  });
+
+  it('LIST: applies stock, sync and inclusive confirmation-date filters', async () => {
+    await service.findAll({
+      stockStatus: 'OUT_OF_STOCK',
+      syncStatus: SyncState.PENDING,
+      lastConfirmedFrom: '2026-11-26',
+      lastConfirmedTo: '2026-11-27',
+    });
+
+    expect(tx.productVariant.count).toHaveBeenCalledWith({
+      where: {
+        AND: [
+          {
+            OR: [
+              {
+                inventory: {
+                  is: { quantity: { lte: 0 } },
+                },
+              },
+              { inventory: { is: null } },
+            ],
+          },
+          {
+            OR: [
+              {
+                inventory: {
+                  is: { syncStatus: SyncState.PENDING },
+                },
+              },
+              { inventory: { is: null } },
+            ],
+          },
+          {
+            inventory: {
+              is: {
+                lastConfirmedAt: {
+                  gte: new Date('2026-11-26T00:00:00.000Z'),
+                  lt: new Date('2026-11-28T00:00:00.000Z'),
+                },
+              },
+            },
+          },
+        ],
+      },
+    });
   });
 
   // ==========================================
@@ -401,8 +483,12 @@ describe('BE-02 M03 AdminInventoryService', () => {
     expect(result.items[0]).toEqual({
       variantId: '1',
       sku: 'M03-RED-M',
+      productName: 'Áo dài Mộc Tâm',
+      colorName: 'Đỏ',
+      sizeCode: 'S',
       availableQuantity: 0,
       sourceQuantity: null,
+      pendingEffectCount: 0,
       pendingDelta: 0,
       syncStatus: SyncState.PENDING,
       lastConfirmedAt: null,
@@ -574,6 +660,14 @@ describe('BE-02 M03 AdminInventoryService', () => {
     { limit: '0' },
     { limit: '101' },
     { limit: '1e2' },
+    { stockStatus: 'NO_STOCK' },
+    { syncStatus: 'SYNCED' },
+    { lastConfirmedFrom: '2026-02-30' },
+    { lastConfirmedTo: 'yesterday' },
+    {
+      lastConfirmedFrom: '2026-11-27',
+      lastConfirmedTo: '2026-11-26',
+    },
     { q: 'x'.repeat(256) },
     {
       q: ['M03', 'SKU'],
