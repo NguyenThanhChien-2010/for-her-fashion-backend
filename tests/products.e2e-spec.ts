@@ -36,6 +36,7 @@ interface TestProduct {
   slug: string;
   baseCode: string;
   description: string | null;
+  productDetails: string | null;
   price: Prisma.Decimal;
   discountPercent: number;
   isNew: boolean;
@@ -101,6 +102,7 @@ function productFixture(
     slug: 'ao-so-mi-be02',
     baseCode: 'ASM-BE02-001',
     description: 'Mô tả ban đầu',
+    productDetails: 'Chi tiết ban đầu',
     price: new Prisma.Decimal(350000),
     discountPercent: 0,
     isNew: false,
@@ -234,6 +236,7 @@ const db = {
           isNew: boolean;
           isBestSeller: boolean;
           description: string | null;
+          productDetails: string | null;
           status: ProductStatus;
           images?: {
             create?: {
@@ -574,6 +577,7 @@ describe('BE-02 Products HTTP E2E', () => {
     categoryId: '4',
     price: 420000,
     description: 'Dữ liệu kiểm thử E2E',
+    productDetails: 'Chi tiết sản phẩm kiểm thử E2E',
     imageFileIds: [],
     status: 'ACTIVE',
   };
@@ -651,6 +655,7 @@ describe('BE-02 Products HTTP E2E', () => {
     expect(res.body.data).toMatchObject({
       id: '2',
       slug: createBody.slug,
+      productDetails: createBody.productDetails,
       version: 1,
     });
 
@@ -775,16 +780,21 @@ describe('BE-02 Products HTTP E2E', () => {
       .send({
         version: 2,
         name: 'Sản phẩm STAFF sửa',
+        productDetails: 'Chi tiết STAFF sửa',
       })
       .expect(HttpStatus.OK);
 
     expect(res.body.data).toMatchObject({
       name: 'Sản phẩm STAFF sửa',
+      productDetails: 'Chi tiết STAFF sửa',
       version: 3,
     });
 
     expect(rows.get(1)?.name).toBe(
       'Sản phẩm STAFF sửa',
+    );
+    expect(rows.get(1)?.productDetails).toBe(
+      'Chi tiết STAFF sửa',
     );
 
     expect(db.auditLog.create).toHaveBeenCalledWith({

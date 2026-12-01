@@ -44,6 +44,7 @@ export interface ProductResponse {
   isNew: boolean;
   isBestSeller: boolean;
   description?: string;
+  productDetails?: string;
   status: ProductStatus;
   imageFileIds: string[];
   images?: ProductImageResponse[];
@@ -150,6 +151,9 @@ export class ProductsService {
       ...(product.description !== null
         ? { description: product.description }
         : {}),
+      ...(product.productDetails !== null
+        ? { productDetails: product.productDetails }
+        : {}),
       status: product.status,
       imageFileIds: product.images.map((image) =>
         String(image.fileId),
@@ -207,6 +211,7 @@ export class ProductsService {
       'categoryId',
       'discountPercent',
       'description',
+      'productDetails',
       'imageFileIds',
       'images',
       'isNew',
@@ -478,6 +483,7 @@ export class ProductsService {
               isNew: dto.isNew ?? false,
               isBestSeller: dto.isBestSeller ?? false,
               description: dto.description ?? null,
+              productDetails: dto.productDetails ?? null,
               status: ProductStatus[dto.status],
               images: {
                 create: productImages.map((image) => ({
@@ -521,6 +527,7 @@ export class ProductsService {
           isNew: dto.isNew ?? false,
           isBestSeller: dto.isBestSeller ?? false,
           description: dto.description ?? null,
+          productDetails: dto.productDetails ?? null,
           ...(dto.images === undefined
             ? {
                 imageFileIds: productImages.map(
@@ -627,6 +634,10 @@ export class ProductsService {
 
     if (dto.description !== undefined) {
       data.description = dto.description;
+    }
+
+    if (dto.productDetails !== undefined) {
+      data.productDetails = dto.productDetails;
     }
 
     if (dto.status !== undefined) {

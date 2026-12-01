@@ -18,6 +18,9 @@ export function toPublicProductResponse(product: PublicProductRecord) {
     ...(product.description !== null
       ? { description: product.description }
       : {}),
+    ...(product.productDetails !== null
+      ? { productDetails: product.productDetails }
+      : {}),
     status: product.status,
     imageFileIds: product.images.map((image) => String(image.fileId)),
     ...(product.images.some((image) => image.colorId !== null)

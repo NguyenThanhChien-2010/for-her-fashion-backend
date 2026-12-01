@@ -22,6 +22,7 @@ describe('BE-02 ProductsService', () => {
     slug: 'ao-so-mi-nu',
     baseCode: 'ASM-001',
     description: 'Sản phẩm kiểm thử',
+    productDetails: 'Chi tiết sản phẩm kiểm thử',
     price: new Prisma.Decimal(350000),
     discountPercent: 0,
     isNew: false,
@@ -194,6 +195,7 @@ describe('BE-02 ProductsService', () => {
     categoryId: '4',
     price: 350000,
     description: 'Sản phẩm kiểm thử',
+    productDetails: 'Chi tiết sản phẩm kiểm thử',
     imageFileIds: [],
     status: 'ACTIVE',
   };
@@ -234,8 +236,16 @@ describe('BE-02 ProductsService', () => {
 
     expect(result.id).toBe('1');
     expect(result.price).toBe(350000);
+    expect(result.productDetails).toBe('Chi tiết sản phẩm kiểm thử');
 
     expect(tx.product.create).toHaveBeenCalledTimes(1);
+    expect(tx.product.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          productDetails: 'Chi tiết sản phẩm kiểm thử',
+        }),
+      }),
+    );
 
     expect(tx.auditLog.create).toHaveBeenCalledWith({
       data: expect.objectContaining({
@@ -308,6 +318,7 @@ describe('BE-02 ProductsService', () => {
       version: 2,
       name: 'Áo sơ mi STAFF cập nhật',
       description: 'Mô tả mới',
+      productDetails: 'Chi tiết mới',
       categoryId: '5',
       status: 'HIDDEN',
     } as ProductPatchDto;
@@ -331,6 +342,7 @@ describe('BE-02 ProductsService', () => {
         data: expect.objectContaining({
           name: 'Áo sơ mi STAFF cập nhật',
           description: 'Mô tả mới',
+          productDetails: 'Chi tiết mới',
           categoryId: 5,
           status: 'HIDDEN',
         }),

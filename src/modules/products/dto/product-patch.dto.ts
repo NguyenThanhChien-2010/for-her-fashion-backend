@@ -125,6 +125,14 @@ export class ProductPatchDto {
   description?: string;
 
   @ApiPropertyOptional({
+    example: 'Chất liệu lụa cao cấp, cổ tròn, tay dài, phom ôm nhẹ.',
+    description: 'Nội dung hiển thị trong tab Chi Tiết Sản Phẩm.',
+  })
+  @IsOptional()
+  @IsString()
+  productDetails?: string;
+
+  @ApiPropertyOptional({
     type: [String],
     example: ['1', '3'],
     items: { pattern: POSITIVE_INT32_ID_PATTERN.source },

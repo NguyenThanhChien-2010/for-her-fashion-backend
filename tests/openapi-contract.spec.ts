@@ -48,4 +48,16 @@ describe('OpenAPI contract', () => {
       }),
     );
   });
+
+  it('documents productDetails for create, update and product responses', () => {
+    expect(contract.components.schemas.Product.properties).toHaveProperty(
+      'productDetails',
+    );
+    expect(contract.components.schemas.ProductCreate.properties).toHaveProperty(
+      'productDetails',
+    );
+    expect(contract.components.schemas.ProductPatch.properties).toHaveProperty(
+      'productDetails',
+    );
+  });
 });
