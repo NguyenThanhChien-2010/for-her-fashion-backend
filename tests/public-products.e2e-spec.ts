@@ -48,6 +48,10 @@ interface TestProduct {
   categoryId: number;
   price: Prisma.Decimal;
   description: string | null;
+  productDetails: string | null;
+  discountPercent: number;
+  isNew: boolean;
+  isBestSeller: boolean;
   status: ProductStatus;
   version: number;
   images: TestImage[];
@@ -64,6 +68,10 @@ function makeProduct(
     categoryId: 4,
     price: new Prisma.Decimal(250000),
     description: 'Sản phẩm dùng để kiểm thử API Public Products',
+    productDetails: 'Chi tiết sản phẩm dùng để kiểm thử API Public Products',
+    discountPercent: 0,
+    isNew: false,
+    isBestSeller: false,
     status: ProductStatus.ACTIVE,
     version: 1,
     images: [],

@@ -2546,6 +2546,11 @@ paths:
                   baseCode: AD10005
                   categoryId: '123'
                   price: 350000
+                  discountPercent: 15
+                  isNew: true
+                  isBestSeller: false
+                  description: Áo dài dáng thanh lịch, phù hợp mặc trong các dịp lễ và sự kiện.
+                  productDetails: Chất liệu lụa cao cấp, cổ tròn, tay dài, phom ôm nhẹ.
                   imageFileIds:
                   - '10'
                   images:
@@ -2587,6 +2592,11 @@ paths:
               baseCode: AD10005
               categoryId: '123'
               price: 350000
+              discountPercent: 15
+              isNew: true
+              isBestSeller: false
+              description: Áo dài dáng thanh lịch, phù hợp mặc trong các dịp lễ và sự kiện.
+              productDetails: Chất liệu lụa cao cấp, cổ tròn, tay dài, phom ôm nhẹ.
               images:
               - fileId: '10'
                 colorId: '2'
@@ -2948,6 +2958,11 @@ paths:
                   baseCode: AD10005
                   categoryId: '123'
                   price: 350000
+                  discountPercent: 15
+                  isNew: true
+                  isBestSeller: false
+                  description: Áo dài dáng thanh lịch, phù hợp mặc trong các dịp lễ và sự kiện.
+                  productDetails: Chất liệu lụa cao cấp, cổ tròn, tay dài, phom ôm nhẹ.
                   status: ACTIVE
                   version: 3
                 traceId: req-example-001
@@ -2986,6 +3001,8 @@ paths:
               $ref: '#/components/schemas/ProductPatch'
             example:
               version: 3
+              description: Áo dài dáng thanh lịch, phù hợp mặc trong các dịp lễ và sự kiện.
+              productDetails: Chất liệu lụa cao cấp, cổ tròn, tay dài, phom ôm nhẹ.
               images:
               - fileId: '10'
                 colorId: '2'
@@ -2994,6 +3011,7 @@ paths:
         - name
         - categoryId
         - description
+        - productDetails
         - imageFileIds
         - images
         - status (HIDDEN hoặc DISCONTINUED)
@@ -4023,11 +4041,23 @@ paths:
                 - traceId
               example:
                 data:
-                  items: []
+                  items:
+                  - productId: '123'
+                    productName: Áo dài Mộc Tâm
+                    slug: ao-dai-moc-tam
+                    price: 350000
+                    discountPercent: 15
+                    isNew: true
+                    isBestSeller: false
+                    images:
+                    - fileId: '10'
+                      colorId: '2'
+                      sortOrder: 0
+                    availability: AVAILABLE
                   pagination:
                     page: 1
                     limit: 20
-                    total: 0
+                    total: 1
                 traceId: req-example-001
         '400':
           $ref: '#/components/responses/Error400'
@@ -4101,6 +4131,16 @@ paths:
               example:
                 data:
                   productId: '123'
+                  productName: Áo dài Mộc Tâm
+                  slug: ao-dai-moc-tam
+                  price: 350000
+                  discountPercent: 15
+                  isNew: true
+                  isBestSeller: false
+                  images:
+                  - fileId: '10'
+                    colorId: '2'
+                    sortOrder: 0
                   availability: AVAILABLE
                 traceId: req-example-001
         '400':
@@ -10961,6 +11001,10 @@ components:
         description:
           type: string
           example: Mô tả sản phẩm
+        productDetails:
+          type: string
+          example: Chất liệu lụa cao cấp, cổ tròn, tay dài, phom ôm nhẹ.
+          description: Nội dung hiển thị trong tab Chi Tiết Sản Phẩm.
         status:
           type: string
           enum:
@@ -11072,6 +11116,10 @@ components:
         description:
           type: string
           example: Mô tả sản phẩm
+        productDetails:
+          type: string
+          example: Chất liệu lụa cao cấp, cổ tròn, tay dài, phom ôm nhẹ.
+          description: Nội dung hiển thị trong tab Chi Tiết Sản Phẩm.
         imageFileIds:
           type: array
           deprecated: true
@@ -11151,6 +11199,10 @@ components:
         description:
           type: string
           example: Mô tả sản phẩm
+        productDetails:
+          type: string
+          example: Chất liệu lụa cao cấp, cổ tròn, tay dài, phom ôm nhẹ.
+          description: Nội dung hiển thị trong tab Chi Tiết Sản Phẩm.
         imageFileIds:
           type: array
           deprecated: true
@@ -11415,6 +11467,36 @@ components:
         productName:
           type: string
           example: Áo dài Mộc Tâm
+        slug:
+          type: string
+          example: ao-dai-moc-tam
+          description: Slug dùng để điều hướng tới trang chi tiết sản phẩm.
+        price:
+          type: integer
+          format: int64
+          minimum: 1
+          example: 350000
+          description: Giá niêm yết bằng VND nguyên, không dùng số thực.
+        discountPercent:
+          type: integer
+          minimum: 0
+          maximum: 100
+          default: 0
+          example: 15
+          description: Phần trăm giảm giá hiện tại; 0 là không giảm.
+        isNew:
+          type: boolean
+          example: true
+          description: Nhãn New do nhân viên gắn cho sản phẩm.
+        isBestSeller:
+          type: boolean
+          example: false
+          description: Nhãn Best Seller do nhân viên gắn cho sản phẩm.
+        images:
+          type: array
+          description: Ảnh sản phẩm theo thứ tự hiển thị; giao diện dùng ảnh đầu tiên làm ảnh đại diện.
+          items:
+            $ref: '#/components/schemas/ProductImage'
         availability:
           type: string
           enum:
@@ -11424,6 +11506,13 @@ components:
           example: AVAILABLE
       required:
       - productId
+      - productName
+      - slug
+      - price
+      - discountPercent
+      - isNew
+      - isBestSeller
+      - images
       - availability
     CartItem:
       type: object

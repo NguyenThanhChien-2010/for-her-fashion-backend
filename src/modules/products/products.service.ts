@@ -27,6 +27,7 @@ import {
 import { ProductCreateDto } from './dto/product-create.dto';
 import { ProductPatchDto } from './dto/product-patch.dto';
 import { ProductImageDto } from './dto/product-image.dto';
+import { toPublicProductResponse } from './public-product.mapper';
 
 export interface ProductRequester {
   id: number | string;
@@ -44,6 +45,7 @@ export interface ProductResponse {
   isNew: boolean;
   isBestSeller: boolean;
   description?: string;
+  productDetails?: string;
   status: ProductStatus;
   imageFileIds: string[];
   images?: ProductImageResponse[];
@@ -137,37 +139,7 @@ export class ProductsService {
   }
 
   private toResponse(product: ProductWithImages): ProductResponse {
-    return {
-      id: String(product.id),
-      name: product.name,
-      slug: product.slug,
-      baseCode: product.baseCode,
-      categoryId: String(product.categoryId),
-      price: Number(product.price),
-      discountPercent: product.discountPercent,
-      isNew: product.isNew,
-      isBestSeller: product.isBestSeller,
-      ...(product.description !== null
-        ? { description: product.description }
-        : {}),
-      status: product.status,
-      imageFileIds: product.images.map((image) =>
-        String(image.fileId),
-      ),
-      ...(product.images.some((image) => image.colorId !== null)
-        ? {
-            images: product.images.map((image) => ({
-              fileId: String(image.fileId),
-              colorId:
-                image.colorId === null
-                  ? null
-                  : String(image.colorId),
-              sortOrder: image.sortOrder,
-            })),
-          }
-        : {}),
-      version: product.version,
-    };
+    return toPublicProductResponse(product);
   }
 
   private assertAdmin(requester: ProductRequester): void {
@@ -207,6 +179,7 @@ export class ProductsService {
       'categoryId',
       'discountPercent',
       'description',
+      'productDetails',
       'imageFileIds',
       'images',
       'isNew',
@@ -478,6 +451,7 @@ export class ProductsService {
               isNew: dto.isNew ?? false,
               isBestSeller: dto.isBestSeller ?? false,
               description: dto.description ?? null,
+              productDetails: dto.productDetails ?? null,
               status: ProductStatus[dto.status],
               images: {
                 create: productImages.map((image) => ({
@@ -521,6 +495,7 @@ export class ProductsService {
           isNew: dto.isNew ?? false,
           isBestSeller: dto.isBestSeller ?? false,
           description: dto.description ?? null,
+          productDetails: dto.productDetails ?? null,
           ...(dto.images === undefined
             ? {
                 imageFileIds: productImages.map(
@@ -627,6 +602,10 @@ export class ProductsService {
 
     if (dto.description !== undefined) {
       data.description = dto.description;
+    }
+
+    if (dto.productDetails !== undefined) {
+      data.productDetails = dto.productDetails;
     }
 
     if (dto.status !== undefined) {

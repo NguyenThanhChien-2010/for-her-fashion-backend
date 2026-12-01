@@ -87,6 +87,11 @@ export class RecentlyViewedProductDto {
   @ApiPropertyOptional({ example: 'Mô tả sản phẩm' })
   description?: string;
 
+  @ApiPropertyOptional({
+    example: 'Chất liệu lụa cao cấp, cổ tròn, tay dài, phom ôm nhẹ.',
+  })
+  productDetails?: string;
+
   @ApiProperty({ enum: ProductStatus, example: ProductStatus.ACTIVE })
   status!: ProductStatus;
 

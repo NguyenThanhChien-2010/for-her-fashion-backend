@@ -120,6 +120,14 @@ export class ProductCreateDto {
   description?: string;
 
   @ApiPropertyOptional({
+    example: 'Chất liệu lụa cao cấp, cổ tròn, tay dài, phom ôm nhẹ.',
+    description: 'Nội dung hiển thị trong tab Chi Tiết Sản Phẩm.',
+  })
+  @IsOptional()
+  @IsString()
+  productDetails?: string;
+
+  @ApiPropertyOptional({
     type: [String],
     example: ['1', '2'],
     description:
