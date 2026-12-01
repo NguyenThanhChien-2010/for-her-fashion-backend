@@ -756,8 +756,8 @@ describe('BE-02 ProductsService', () => {
           data: expect.objectContaining({
             images: {
               create: [
-                { fileId: 10, sortOrder: 0 },
-                { fileId: 20, sortOrder: 1 },
+                { fileId: 10, colorId: null, sortOrder: 0 },
+                { fileId: 20, colorId: null, sortOrder: 1 },
               ],
             },
           }),
@@ -846,8 +846,8 @@ describe('BE-02 ProductsService', () => {
 
       expect(tx.productImage.createMany).toHaveBeenCalledWith({
         data: [
-          { productId: 1, fileId: 20, sortOrder: 0 },
-          { productId: 1, fileId: 10, sortOrder: 1 },
+          { productId: 1, fileId: 20, colorId: null, sortOrder: 0 },
+          { productId: 1, fileId: 10, colorId: null, sortOrder: 1 },
         ],
       });
 

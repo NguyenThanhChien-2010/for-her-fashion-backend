@@ -38,6 +38,7 @@ describe('BE-02 PublicProductsService', () => {
       {
         id: 10,
         fileId: 25,
+        colorId: null,
         sortOrder: 0,
       },
     ],
