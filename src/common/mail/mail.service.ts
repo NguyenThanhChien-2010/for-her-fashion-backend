@@ -7,6 +7,15 @@ import {
   SmtpSettings,
 } from './smtp-settings';
 
+interface OneTimeCodeEmailContent {
+  subject: string;
+  greeting: string;
+  introduction: string;
+  codeLabel: string;
+  expiryNotice: string;
+  fallbackNotice: string;
+}
+
 @Injectable()
 export class MailService {
   private readonly settings: SmtpSettings | null;
@@ -41,67 +50,77 @@ export class MailService {
   }
 
   async sendVerificationEmail(to: string, token: string): Promise<void> {
+    await this.sendOneTimeCodeEmail(to, token, {
+      subject: 'Xác thực tài khoản - For Her Fashion',
+      greeting: 'Xin chào Quý Khách,',
+      introduction:
+        'Cảm ơn bạn đã đăng ký tài khoản tại For Her Fashion. Vui lòng sử dụng mã dưới đây để xác thực địa chỉ email và hoàn tất đăng ký:',
+      codeLabel: 'Mã xác thực',
+      expiryNotice:
+        'Mã có hiệu lực trong 24 giờ, chỉ sử dụng một lần. Để bảo vệ tài khoản, bạn vui lòng không chia sẻ mã này với người khác.',
+      fallbackNotice:
+        'Nếu bạn không đăng ký tài khoản, bạn có thể bỏ qua email này.',
+    });
+  }
+
+  async sendPasswordResetEmail(to: string, token: string): Promise<void> {
+    await this.sendOneTimeCodeEmail(to, token, {
+      subject: 'Xác nhận yêu cầu đặt lại mật khẩu - For Her Fashion',
+      greeting: 'Xin chào Quý khách,',
+      introduction:
+        'Chúng tôi nhận được yêu cầu đặt lại mật khẩu cho tài khoản For Her Fashion của bạn. Vui lòng sử dụng mã dưới đây để tiếp tục:',
+      codeLabel: 'Mã đặt lại mật khẩu',
+      expiryNotice:
+        'Mã có hiệu lực trong 30 phút và chỉ sử dụng một lần. Để bảo vệ tài khoản, Quý khách vui lòng không chia sẻ mã này với người khác.',
+      fallbackNotice:
+        'Nếu Quý khách không yêu cầu đặt lại mật khẩu, vui lòng bỏ qua email này. Mật khẩu hiện tại của Quý khách sẽ không thay đổi.',
+    });
+  }
+
+  private async sendOneTimeCodeEmail(
+    to: string,
+    token: string,
+    content: OneTimeCodeEmailContent,
+  ): Promise<void> {
     const { transporter, settings } = this.requireTransport();
+    const escapedToken = this.escapeHtml(token);
 
     await transporter.sendMail({
       from: { name: 'For Her Fashion', address: settings.from },
       to,
-      subject: 'Xác thực tài khoản - For Her Fashion',
+      subject: content.subject,
       text: [
-        'Xin chào Quý Khách,',
+        content.greeting,
         '',
-        'Cảm ơn bạn đã đăng ký tài khoản tại For Her Fashion. Vui lòng sử dụng mã dưới đây để xác thực địa chỉ email và hoàn tất đăng ký:',
-        'Mã xác thực:',
+        content.introduction,
+        `${content.codeLabel}:`,
         token,
         '',
-        'Mã có hiệu lực trong 24 giờ, chỉ sử dụng một lần. Để bảo vệ tài khoản, bạn vui lòng không chia sẻ mã này với người khác.',
-        'Nếu bạn không đăng ký tài khoản, bạn có thể bỏ qua email này.',
+        content.expiryNotice,
+        content.fallbackNotice,
         '',
         'Trân trọng,',
         'For Her Fashion',
       ].join('\n'),
       html: [
-        '<p>Xin chào Quý Khách,</p>',
-        '<p>Cảm ơn bạn đã đăng ký tài khoản tại For Her Fashion. Vui lòng sử dụng mã dưới đây để xác thực địa chỉ email và hoàn tất đăng ký:</p>',
-        '<p><strong>Mã xác thực</strong></p>',
-        `<p><strong>${token}</strong></p>`,
-        '<p>Mã có hiệu lực trong 24 giờ, chỉ sử dụng một lần. Để bảo vệ tài khoản, bạn vui lòng không chia sẻ mã này với người khác.</p>',
-        '<p>Nếu bạn không đăng ký tài khoản, bạn có thể bỏ qua email này.</p>',
+        `<p>${content.greeting}</p>`,
+        `<p>${content.introduction}</p>`,
+        `<p><strong>${content.codeLabel}</strong></p>`,
+        `<p><strong>${escapedToken}</strong></p>`,
+        `<p>${content.expiryNotice}</p>`,
+        `<p>${content.fallbackNotice}</p>`,
         '<p>Trân trọng,<br><strong>For Her Fashion</strong></p>',
       ].join(''),
     });
   }
 
-  async sendPasswordResetEmail(to: string, token: string): Promise<void> {
-    const { transporter, settings } = this.requireTransport();
-
-    await transporter.sendMail({
-      from: { name: 'For Her Fashion', address: settings.from },
-      to,
-      subject: 'Xác nhận yêu cầu đặt lại mật khẩu - For Her Fashion',
-      text: [
-        'Xin chào Quý khách,',
-        '',
-        'Chúng tôi nhận được yêu cầu đặt lại mật khẩu cho tài khoản For Her Fashion của bạn. Vui lòng sử dụng mã dưới đây để tiếp tục:',
-        'Mã đặt lại mật khẩu:',
-        token,
-        '',
-        'Mã có hiệu lực trong 30 phút và chỉ sử dụng một lần. Để bảo vệ tài khoản, Quý khách vui lòng không chia sẻ mã này với người khác.',
-        'Nếu Quý khách không yêu cầu đặt lại mật khẩu, vui lòng bỏ qua email này. Mật khẩu hiện tại của Quý khách sẽ không thay đổi.',
-        '',
-        'Trân trọng,',
-        'For Her Fashion',
-      ].join('\n'),
-      html: [
-        '<p>Xin chào Quý khách,</p>',
-        '<p>Chúng tôi nhận được yêu cầu đặt lại mật khẩu cho tài khoản For Her Fashion của bạn. Vui lòng sử dụng mã dưới đây để tiếp tục:</p>',
-        '<p><strong>Mã đặt lại mật khẩu</strong></p>',
-        `<p><strong>${token}</strong></p>`,
-        '<p>Mã có hiệu lực trong 30 phút và chỉ sử dụng một lần. Để bảo vệ tài khoản, Quý khách vui lòng không chia sẻ mã này với người khác.</p>',
-        '<p>Nếu Quý khách không yêu cầu đặt lại mật khẩu, vui lòng bỏ qua email này. Mật khẩu hiện tại của Quý khách sẽ không thay đổi.</p>',
-        '<p>Trân trọng,<br><strong>For Her Fashion</strong></p>',
-      ].join(''),
-    });
+  private escapeHtml(value: string): string {
+    return value
+      .replaceAll('&', '&amp;')
+      .replaceAll('<', '&lt;')
+      .replaceAll('>', '&gt;')
+      .replaceAll('"', '&quot;')
+      .replaceAll("'", '&#39;');
   }
 
   async sendInternalAccountInvitationEmail(to: string, token: string): Promise<void> {
@@ -109,7 +128,7 @@ export class MailService {
     const setupUrl = new URL('/set-password', this.frontendUrl);
     setupUrl.hash = `token=${encodeURIComponent(token)}`;
     const link = setupUrl.toString();
-    const escapedLink = link.replaceAll('&', '&amp;').replaceAll('"', '&quot;');
+    const escapedLink = this.escapeHtml(link);
 
     await transporter.sendMail({
       from: { name: 'For Her Fashion', address: settings.from },

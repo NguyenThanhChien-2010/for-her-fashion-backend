@@ -224,6 +224,7 @@ describe('M01 + Shared HTTP contract', () => {
         fullName: 'Nguyễn An',
         email: 'khach@example.com',
         phone: '0901234567',
+        dateOfBirth: null,
         role: 'CUSTOMER',
         status: 'ACTIVE',
         emailVerified: true,
