@@ -90,8 +90,7 @@ export class PublicProductsFiltersService {
           select: {
             id: true,
             name: true,
-            skuSuffix: true,
-            groupId: true,
+            hex: true,
           },
           orderBy: [
             { name: Prisma.SortOrder.asc },
@@ -109,7 +108,6 @@ export class PublicProductsFiltersService {
           select: {
             code: true,
             name: true,
-            skuSuffix: true,
             sortOrder: true,
           },
           orderBy: [
@@ -127,6 +125,7 @@ export class PublicProductsFiltersService {
           },
           _max: {
             price: true,
+            discountPercent: true,
           },
         }),
       ]);
@@ -135,38 +134,30 @@ export class PublicProductsFiltersService {
       colors: Array<{
         id: string;
         name: string;
-        skuSuffix: string;
-        groupId: string;
+        hex: string | null;
       }>;
       sizes: Array<{
         code: string;
         label: string;
-        skuSuffix: string;
       }>;
-      minPrice?: number;
-      maxPrice?: number;
+      minPrice: number;
+      maxPrice: number;
+      maxDiscountPercent: number;
     } = {
       colors: colors.map((color) => ({
         id: String(color.id),
         name: color.name,
-        skuSuffix: color.skuSuffix,
-        groupId: String(color.groupId),
+        hex: color.hex,
       })),
 
       sizes: sizes.map((size) => ({
         code: size.code,
         label: size.name,
-        skuSuffix: size.skuSuffix,
       })),
+      minPrice: Number(prices._min.price ?? 0),
+      maxPrice: Number(prices._max.price ?? 0),
+      maxDiscountPercent: prices._max.discountPercent ?? 0,
     };
-
-    if (prices._min.price !== null) {
-      result.minPrice = Number(prices._min.price);
-    }
-
-    if (prices._max.price !== null) {
-      result.maxPrice = Number(prices._max.price);
-    }
 
     return result;
   }

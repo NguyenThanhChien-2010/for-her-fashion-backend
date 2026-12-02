@@ -2,6 +2,7 @@
 import {
   Prisma,
   ProductStatus,
+  SyncState,
 } from '@prisma/client';
 
 import { PrismaService } from '../../prisma/prisma.service';
@@ -41,6 +42,14 @@ describe('BE-02 PublicProductsService', () => {
         fileId: 25,
         colorId: null,
         sortOrder: 0,
+        file: { storageKey: 'product-25.jpg' },
+      },
+    ],
+    variants: [
+      {
+        colorId: 1,
+        color: { id: 1, name: 'Đỏ', hex: '#C62828' },
+        inventory: { quantity: 8, syncStatus: SyncState.CONFIRMED },
       },
     ],
     ...overrides,
@@ -85,11 +94,30 @@ describe('BE-02 PublicProductsService', () => {
       description: 'Sản phẩm đang bán',
       productDetails: 'Chi tiết sản phẩm đang bán',
       price: 350000,
+      salePrice: 350000,
       discountPercent: 0,
       isNew: false,
       isBestSeller: false,
+      isWishlisted: false,
       status: ProductStatus.ACTIVE,
       imageFileIds: ['25'],
+      images: [
+        {
+          fileId: '25',
+          colorId: null,
+          sortOrder: 0,
+          url: '/uploads/product-25.jpg',
+        },
+      ],
+      colors: [
+        {
+          id: '1',
+          name: 'Đỏ',
+          hex: '#C62828',
+          available: true,
+        },
+      ],
+      availability: 'AVAILABLE',
       version: 1,
     });
 
@@ -98,14 +126,10 @@ describe('BE-02 PublicProductsService', () => {
         id: 3,
         status: ProductStatus.ACTIVE,
       },
-      include: {
-        images: {
-          orderBy: [
-            { sortOrder: Prisma.SortOrder.asc },
-            { id: Prisma.SortOrder.asc },
-          ],
-        },
-      },
+      include: expect.objectContaining({
+        images: expect.any(Object),
+        variants: expect.any(Object),
+      }),
     });
   });
 
@@ -162,7 +186,7 @@ describe('BE-02 PublicProductsService', () => {
   // PART 2 - PUBLIC PRODUCT LIST CƠ BẢN
   // ==========================================
 
-  it('LIST: mặc định page=1, limit=20, chỉ ACTIVE', async () => {
+  it('LIST: mặc định page=1, limit=12, chỉ ACTIVE', async () => {
     const result = await service.findAll({});
 
     expect(result).toEqual({
@@ -171,22 +195,34 @@ describe('BE-02 PublicProductsService', () => {
           id: '3',
           name: 'Áo sơ mi công khai',
           slug: 'ao-so-mi-cong-khai',
-          baseCode: 'ASM-PUBLIC-003',
-          categoryId: '4',
-          description: 'Sản phẩm đang bán',
-          productDetails: 'Chi tiết sản phẩm đang bán',
           price: 350000,
+          salePrice: 350000,
           discountPercent: 0,
           isNew: false,
           isBestSeller: false,
-          status: ProductStatus.ACTIVE,
-          imageFileIds: ['25'],
-          version: 1,
+          isWishlisted: false,
+          images: [
+            {
+              fileId: '25',
+              colorId: null,
+              sortOrder: 0,
+              url: '/uploads/product-25.jpg',
+            },
+          ],
+          colors: [
+            {
+              id: '1',
+              name: 'Đỏ',
+              hex: '#C62828',
+              available: true,
+            },
+          ],
+          availability: 'AVAILABLE',
         },
       ],
       pagination: {
         page: 1,
-        limit: 20,
+        limit: 12,
         total: 1,
       },
     });
@@ -203,7 +239,7 @@ describe('BE-02 PublicProductsService', () => {
           status: ProductStatus.ACTIVE,
         },
         skip: 0,
-        take: 20,
+        take: 12,
       }),
     );
   });
@@ -225,6 +261,7 @@ describe('BE-02 PublicProductsService', () => {
   it('LIST: tìm kiếm và loại bỏ khoảng trắng thừa', async () => {
     await service.findAll({
       q: ' áo ',
+      sort: 'NEWEST',
     });
 
     expect(prisma.product.count).toHaveBeenCalledWith({
@@ -276,6 +313,53 @@ describe('BE-02 PublicProductsService', () => {
     );
   });
 
+  it('LIST: lọc theo mức giảm tối thiểu', async () => {
+    await service.findAll({
+      minDiscountPercent: '15',
+      sort: 'NEWEST',
+    });
+
+    expect(prisma.product.count).toHaveBeenCalledWith({
+      where: {
+        status: ProductStatus.ACTIVE,
+        discountPercent: { gte: 15 },
+      },
+    });
+  });
+
+  it('LIST: có từ khóa mặc định sắp xếp theo RELEVANCE', async () => {
+    await service.findAll({ q: 'áo dài' });
+
+    expect(prisma.$queryRaw).toHaveBeenCalledTimes(2);
+    expect(prisma.product.count).not.toHaveBeenCalled();
+  });
+
+  it('LIST: từ khóa vượt quá 100 ký tự trả 400', async () => {
+    await expect(service.findAll({ q: 'a'.repeat(101) })).rejects.toMatchObject({
+      status: 400,
+    });
+  });
+
+  it('LIST: trả trạng thái yêu thích theo người dùng', async () => {
+    prisma.product.findMany.mockResolvedValueOnce([
+      makeProduct({ wishlist: [{ userId: 7 }] }),
+    ]);
+
+    const result = await service.findAll({ sort: 'NEWEST' }, 7);
+
+    expect(result.items[0]).toMatchObject({ isWishlisted: true });
+    expect(prisma.product.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        include: expect.objectContaining({
+          wishlist: {
+            where: { userId: 7 },
+            select: { userId: true },
+          },
+        }),
+      }),
+    );
+  });
+
   it('LIST: sắp xếp PRICE_DESC', async () => {
     await service.findAll({
       sort: 'PRICE_DESC',
@@ -323,7 +407,7 @@ describe('BE-02 PublicProductsService', () => {
 
     expect(result.pagination).toEqual({
       page: 1,
-      limit: 20,
+      limit: 12,
       total: 1,
     });
 
@@ -442,6 +526,7 @@ describe('BE-02 PublicProductsService', () => {
               quantity: {
                 gt: 0,
               },
+            syncStatus: SyncState.CONFIRMED,
             },
           },
         },
@@ -542,6 +627,7 @@ describe('BE-02 PublicProductsService', () => {
               quantity: {
                 gt: 0,
               },
+            syncStatus: SyncState.CONFIRMED,
             },
           },
         },
@@ -577,6 +663,7 @@ describe('BE-02 PublicProductsService', () => {
           quantity: {
             gt: 0,
           },
+          syncStatus: SyncState.CONFIRMED,
         },
       },
     });

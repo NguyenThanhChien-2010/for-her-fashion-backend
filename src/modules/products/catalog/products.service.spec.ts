@@ -741,8 +741,18 @@ describe('BE-02 ProductsService', () => {
         makeProduct({
           version: 1,
           images: [
-            { fileId: 10, sortOrder: 0 },
-            { fileId: 20, sortOrder: 1 },
+            {
+              fileId: 10,
+              colorId: null,
+              sortOrder: 0,
+              file: { storageKey: 'product-10.jpg' },
+            },
+            {
+              fileId: 20,
+              colorId: null,
+              sortOrder: 1,
+              file: { storageKey: 'product-20.jpg' },
+            },
           ],
         }),
       );
@@ -830,8 +840,18 @@ describe('BE-02 ProductsService', () => {
         makeProduct({
           version: 3,
           images: [
-            { fileId: 20, sortOrder: 0 },
-            { fileId: 10, sortOrder: 1 },
+            {
+              fileId: 20,
+              colorId: null,
+              sortOrder: 0,
+              file: { storageKey: 'product-20.jpg' },
+            },
+            {
+              fileId: 10,
+              colorId: null,
+              sortOrder: 1,
+              file: { storageKey: 'product-10.jpg' },
+            },
           ],
         }),
       );

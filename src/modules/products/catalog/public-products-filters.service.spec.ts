@@ -29,14 +29,12 @@ describe('BE-02 PublicProductsFiltersService', () => {
       {
         id: 1,
         name: 'BE02 TEST Đỏ',
-        skuSuffix: 'B02RED',
-        groupId: 1,
+        hex: '#C62828',
       },
       {
         id: 2,
         name: 'BE02 TEST Xanh',
-        skuSuffix: 'B02BLUE',
-        groupId: 1,
+        hex: '#1565C0',
       },
     ]);
 
@@ -61,6 +59,7 @@ describe('BE-02 PublicProductsFiltersService', () => {
       },
       _max: {
         price: new Prisma.Decimal(250000),
+        discountPercent: 25,
       },
     });
 
@@ -77,30 +76,27 @@ describe('BE-02 PublicProductsFiltersService', () => {
         {
           id: '1',
           name: 'BE02 TEST Đỏ',
-          skuSuffix: 'B02RED',
-          groupId: '1',
+          hex: '#C62828',
         },
         {
           id: '2',
           name: 'BE02 TEST Xanh',
-          skuSuffix: 'B02BLUE',
-          groupId: '1',
+          hex: '#1565C0',
         },
       ],
       sizes: [
         {
           code: 'M',
           label: 'Medium',
-          skuSuffix: 'BE02M',
         },
         {
           code: 'L',
           label: 'Large',
-          skuSuffix: 'BE02L',
         },
       ],
       minPrice: 250000,
       maxPrice: 250000,
+      maxDiscountPercent: 25,
     });
   });
 
@@ -129,7 +125,7 @@ describe('BE-02 PublicProductsFiltersService', () => {
         status: ProductStatus.ACTIVE,
       },
       _min: { price: true },
-      _max: { price: true },
+      _max: { price: true, discountPercent: true },
     });
   });
 
@@ -142,7 +138,7 @@ describe('BE-02 PublicProductsFiltersService', () => {
         categoryId: 4,
       },
       _min: { price: true },
-      _max: { price: true },
+      _max: { price: true, discountPercent: true },
     });
 
     expect(prisma.size.findMany).toHaveBeenCalledWith(
@@ -170,7 +166,7 @@ describe('BE-02 PublicProductsFiltersService', () => {
     prisma.size.findMany.mockResolvedValue([]);
     prisma.product.aggregate.mockResolvedValue({
       _min: { price: null },
-      _max: { price: null },
+      _max: { price: null, discountPercent: null },
     });
 
     const result = await service.getFilters('999999');
@@ -178,6 +174,9 @@ describe('BE-02 PublicProductsFiltersService', () => {
     expect(result).toEqual({
       colors: [],
       sizes: [],
+      minPrice: 0,
+      maxPrice: 0,
+      maxDiscountPercent: 0,
     });
   });
 
@@ -222,7 +221,7 @@ describe('BE-02 PublicProductsFiltersService', () => {
     expect(prisma.product.aggregate).toHaveBeenCalledWith({
       where: { status: ProductStatus.ACTIVE, categoryId: 2147483647 },
       _min: { price: true },
-      _max: { price: true },
+      _max: { price: true, discountPercent: true },
     });
   });
 });

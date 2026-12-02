@@ -8,6 +8,7 @@ import {
 import {
   Prisma,
   ProductStatus,
+  SyncState,
 } from '@prisma/client';
 
 import { PrismaService } from '../../prisma/prisma.service';
@@ -16,7 +17,11 @@ import {
   apiErrorPayload,
   ErrorCode,
 } from '../../../common/errors/api-error';
-import { toPublicProductResponse } from './public-product.mapper';
+import {
+  toPublicProductResponse,
+  toPublicProductSearchItem,
+} from './public-product.mapper';
+import { buildPublicProductInclude } from './public-product.query';
 
 export interface PublicProductsQuery {
   [key: string]: unknown;
@@ -27,6 +32,7 @@ export interface PublicProductsQuery {
   categoryId?: string;
   minPrice?: string;
   maxPrice?: string;
+  minDiscountPercent?: string;
   sort?: string;
 
   colorIds?: string | string[];
@@ -147,9 +153,10 @@ export class PublicProductsService {
 
   private parseSort(
     value: unknown,
+    hasKeyword: boolean,
   ): 'NEWEST' | 'PRICE_ASC' | 'PRICE_DESC' | 'RELEVANCE' {
     if (value === undefined) {
-      return 'NEWEST';
+      return hasKeyword ? 'RELEVANCE' : 'NEWEST';
     }
 
     if (
@@ -266,6 +273,27 @@ export class PublicProductsService {
     );
   }
 
+  private parseDiscountPercent(value: unknown): number | undefined {
+    if (value === undefined) {
+      return undefined;
+    }
+
+    if (typeof value !== 'string' || !/^(0|[1-9][0-9]*)$/.test(value)) {
+      throw this.badRequest(
+        'minDiscountPercent phải là số nguyên từ 0 đến 100.',
+      );
+    }
+
+    const parsed = Number(value);
+    if (parsed > 100) {
+      throw this.badRequest(
+        'minDiscountPercent phải là số nguyên từ 0 đến 100.',
+      );
+    }
+
+    return parsed;
+  }
+
   // ==========================================
   // RESPONSE FORMAT
   // ==========================================
@@ -279,17 +307,20 @@ export class PublicProductsService {
     categoryId?: number;
     minPrice?: number;
     maxPrice?: number;
+    minDiscountPercent?: number;
     colorIds?: number[];
     sizeCodes?: string[];
     inStock?: boolean;
     skip: number;
     limit: number;
+    userId?: number;
   }) {
     const {
       keyword,
       categoryId,
       minPrice,
       maxPrice,
+      minDiscountPercent,
       colorIds,
       sizeCodes,
       inStock,
@@ -345,6 +376,11 @@ export class PublicProductsService {
         Prisma.sql`p.price <= ${maxPrice}`,
       );
     }
+    if (minDiscountPercent !== undefined) {
+      conditions.push(
+        Prisma.sql`p.discountPercent >= ${minDiscountPercent}`,
+      );
+    }
 
     // Loc mau, size va ton kho tren CUNG variant
     if (
@@ -372,6 +408,7 @@ export class PublicProductsService {
       if (inStock === true) {
         variantConditions.push(
           Prisma.sql`i.quantity > 0`,
+          Prisma.sql`i.syncStatus = 'CONFIRMED'`,
         );
       }
 
@@ -392,6 +429,7 @@ export class PublicProductsService {
       Prisma.sql`sv.productId = p.id`,
       Prisma.sql`sv.isActive = 1`,
       Prisma.sql`si.quantity > 0`,
+      Prisma.sql`si.syncStatus = 'CONFIRMED'`,
     ];
 
     if (colorIds !== undefined) {
@@ -465,14 +503,7 @@ export class PublicProductsService {
           where: {
             id: { in: ids },
           },
-          include: {
-            images: {
-              orderBy: [
-                { sortOrder: Prisma.SortOrder.asc },
-                { id: Prisma.SortOrder.asc },
-              ],
-            },
-          },
+          include: buildPublicProductInclude(params.userId),
         })
       : [];
 
@@ -482,7 +513,9 @@ export class PublicProductsService {
 
     const items = ids.flatMap((id) => {
       const product = byId.get(id);
-      return product ? [toPublicProductResponse(product)] : [];
+      return product
+        ? [toPublicProductSearchItem(product)]
+        : [];
     });
 
     return {
@@ -496,6 +529,7 @@ export class PublicProductsService {
   }
   async findAll(
     query: PublicProductsQuery = {},
+    userId?: number,
   ) {
     const allowedFields = new Set([
       'page',
@@ -504,6 +538,7 @@ export class PublicProductsService {
       'categoryId',
       'minPrice',
       'maxPrice',
+      'minDiscountPercent',
       'sort',
       'colorIds',
       'sizeCodes',
@@ -527,7 +562,7 @@ export class PublicProductsService {
     const limit = this.parsePositiveInteger(
       query.limit,
       'limit',
-      20,
+      12,
     );
 
     if (limit > 100) {
@@ -563,6 +598,10 @@ export class PublicProductsService {
       'maxPrice',
     );
 
+    const minDiscountPercent = this.parseDiscountPercent(
+      query.minDiscountPercent,
+    );
+
     if (
       minPrice !== undefined &&
       maxPrice !== undefined &&
@@ -584,9 +623,9 @@ export class PublicProductsService {
 
       const trimmed = query.q.trim();
 
-      if (trimmed.length > 255) {
+      if (trimmed.length > 100) {
         throw this.badRequest(
-          'q không được vượt quá 255 ký tự.',
+          'q không được vượt quá 100 ký tự.',
         );
       }
 
@@ -595,9 +634,7 @@ export class PublicProductsService {
       }
     }
 
-    const sort = this.parseSort(
-      query.sort,
-    );
+    const sort = this.parseSort(query.sort, keyword !== undefined);
 
     const colorIds = this.parseColorIds(
       query.colorIds,
@@ -662,6 +699,10 @@ export class PublicProductsService {
       };
     }
 
+    if (minDiscountPercent !== undefined) {
+      where.discountPercent = { gte: minDiscountPercent };
+    }
+
     // ========================================
     // SKU FILTERS
     // TẤT CẢ điều kiện trên cùng một variant.
@@ -696,6 +737,7 @@ export class PublicProductsService {
             quantity: {
               gt: 0,
             },
+            syncStatus: SyncState.CONFIRMED,
           },
         };
       }
@@ -717,11 +759,13 @@ export class PublicProductsService {
         categoryId,
         minPrice,
         maxPrice,
+        minDiscountPercent,
         colorIds,
         sizeCodes,
         inStock,
         skip,
         limit,
+        userId,
       });
     }
     let orderBy:
@@ -776,24 +820,13 @@ export class PublicProductsService {
           skip,
           take: limit,
           orderBy,
-          include: {
-            images: {
-              orderBy: [
-                {
-                  sortOrder: Prisma.SortOrder.asc,
-                },
-                {
-                  id: Prisma.SortOrder.asc,
-                },
-              ],
-            },
-          },
+          include: buildPublicProductInclude(userId),
         }),
       ]);
 
     return {
       items: products.map(
-        (product) => toPublicProductResponse(product),
+        (product) => toPublicProductSearchItem(product),
       ),
 
       pagination: {
@@ -810,6 +843,7 @@ export class PublicProductsService {
 
   async findOne(
     productId: string,
+    userId?: number,
   ) {
     const id = this.parseProductId(
       productId,
@@ -822,18 +856,7 @@ export class PublicProductsService {
           status: ProductStatus.ACTIVE,
         },
 
-        include: {
-          images: {
-            orderBy: [
-              {
-                sortOrder: Prisma.SortOrder.asc,
-              },
-              {
-                id: Prisma.SortOrder.asc,
-              },
-            ],
-          },
-        },
+        include: buildPublicProductInclude(userId),
       });
 
     if (!product) {

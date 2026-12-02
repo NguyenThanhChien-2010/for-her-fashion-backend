@@ -15,6 +15,7 @@ import { Test } from '@nestjs/testing';
 import {
   Prisma,
   ProductStatus,
+  SyncState,
 } from '@prisma/client';
 
 import request from 'supertest';
@@ -37,7 +38,11 @@ interface TestImage {
   id: number;
   productId: number;
   fileId: number;
+  colorId: number | null;
   sortOrder: number;
+  file: {
+    storageKey: string;
+  };
 }
 
 interface TestProduct {
@@ -259,14 +264,12 @@ describe('BE-02 Public Products HTTP E2E', () => {
       {
         id: 1,
         name: 'BE02 TEST Đỏ',
-        skuSuffix: 'B02RED',
-        groupId: 1,
+        hex: '#FF0000',
       },
       {
         id: 2,
         name: 'BE02 TEST Xanh',
-        skuSuffix: 'B02BLUE',
-        groupId: 1,
+        hex: '#0000FF',
       },
     ]);
 
@@ -274,13 +277,11 @@ describe('BE-02 Public Products HTTP E2E', () => {
       {
         code: 'M',
         name: 'Medium',
-        skuSuffix: 'BE02M',
         sortOrder: 2,
       },
       {
         code: 'L',
         name: 'Large',
-        skuSuffix: 'BE02L',
         sortOrder: 3,
       },
     ]);
@@ -291,6 +292,7 @@ describe('BE-02 Public Products HTTP E2E', () => {
       },
       _max: {
         price: new Prisma.Decimal(250000),
+        discountPercent: 25,
       },
     });
   });
@@ -404,13 +406,17 @@ describe('BE-02 Public Products HTTP E2E', () => {
             id: 11,
             productId: 3,
             fileId: 101,
+            colorId: null,
             sortOrder: 2,
+            file: { storageKey: 'products/101.jpg' },
           },
           {
             id: 12,
             productId: 3,
             fileId: 102,
+            colorId: null,
             sortOrder: 1,
+            file: { storageKey: 'products/102.jpg' },
           },
         ],
       }),
@@ -439,14 +445,14 @@ describe('BE-02 Public Products HTTP E2E', () => {
     expect(response.body.data.items[0]).toMatchObject({
       id: '3',
       name: 'Áo thun nữ kiểm thử Public BE02',
-      categoryId: '4',
       price: 250000,
-      status: ProductStatus.ACTIVE,
+      salePrice: 250000,
+      availability: 'UNAVAILABLE',
     });
 
     expect(response.body.data.pagination).toEqual({
       page: 1,
-      limit: 20,
+      limit: 12,
       total: 1,
     });
 
@@ -466,7 +472,7 @@ describe('BE-02 Public Products HTTP E2E', () => {
           status: ProductStatus.ACTIVE,
         },
         skip: 0,
-        take: 20,
+        take: 12,
       }),
     );
   });
@@ -505,7 +511,7 @@ describe('BE-02 Public Products HTTP E2E', () => {
 
   it('LIST: tìm kiếm theo từ khóa', async () => {
     await request(app.getHttpServer())
-      .get(`${endpoint}?q=thun`)
+      .get(`${endpoint}?q=thun&sort=NEWEST`)
       .expect(HttpStatus.OK);
 
     expect(prismaMock.product.findMany).toHaveBeenCalledWith(
@@ -579,7 +585,7 @@ describe('BE-02 Public Products HTTP E2E', () => {
 
     expect(response.body.data.pagination).toEqual({
       page: 1,
-      limit: 20,
+      limit: 12,
       total: 1,
     });
 
@@ -591,6 +597,7 @@ describe('BE-02 Public Products HTTP E2E', () => {
           inventory: {
             is: {
               quantity: { gt: 0 },
+              syncStatus: SyncState.CONFIRMED,
             },
           },
         },
@@ -621,13 +628,13 @@ describe('BE-02 Public Products HTTP E2E', () => {
 
     expect(response.body.data.items[0]).toMatchObject({
       id: '3',
-      status: ProductStatus.ACTIVE,
       price: 250000,
+      salePrice: 250000,
     });
 
     expect(response.body.data.pagination).toEqual({
       page: 1,
-      limit: 20,
+      limit: 12,
       total: 1,
     });
 
@@ -760,7 +767,7 @@ describe('BE-02 Public Products HTTP E2E', () => {
 
     expect(response.body.data.pagination).toEqual({
       page: 1,
-      limit: 20,
+      limit: 12,
       total: 0,
     });
 
@@ -868,6 +875,7 @@ describe('BE-02 Public Products HTTP E2E', () => {
               quantity: {
                 gt: 0,
               },
+              syncStatus: SyncState.CONFIRMED,
             },
           },
         },
@@ -919,30 +927,27 @@ describe('BE-02 Public Products HTTP E2E', () => {
         {
           id: '1',
           name: 'BE02 TEST Đỏ',
-          skuSuffix: 'B02RED',
-          groupId: '1',
+          hex: '#FF0000',
         },
         {
           id: '2',
           name: 'BE02 TEST Xanh',
-          skuSuffix: 'B02BLUE',
-          groupId: '1',
+          hex: '#0000FF',
         },
       ],
       sizes: [
         {
           code: 'M',
           label: 'Medium',
-          skuSuffix: 'BE02M',
         },
         {
           code: 'L',
           label: 'Large',
-          skuSuffix: 'BE02L',
         },
       ],
       minPrice: 250000,
       maxPrice: 250000,
+      maxDiscountPercent: 25,
     });
 
     expect(response.body.traceId).toEqual(expect.any(String));
@@ -968,7 +973,7 @@ describe('BE-02 Public Products HTTP E2E', () => {
         categoryId: 4,
       },
       _min: { price: true },
-      _max: { price: true },
+      _max: { price: true, discountPercent: true },
     });
 
     expect(prismaMock.color.findMany).toHaveBeenCalledWith(
@@ -1011,7 +1016,7 @@ describe('BE-02 Public Products HTTP E2E', () => {
     prismaMock.size.findMany.mockResolvedValue([]);
     prismaMock.product.aggregate.mockResolvedValue({
       _min: { price: null },
-      _max: { price: null },
+      _max: { price: null, discountPercent: null },
     });
 
     const response = await request(app.getHttpServer())
@@ -1021,6 +1026,9 @@ describe('BE-02 Public Products HTTP E2E', () => {
     expect(response.body.data).toEqual({
       colors: [],
       sizes: [],
+      minPrice: 0,
+      maxPrice: 0,
+      maxDiscountPercent: 0,
     });
   });
 });

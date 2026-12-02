@@ -5,6 +5,8 @@ import {
   Get,
   Param,
   Query,
+  Req,
+  UseGuards,
 } from '@nestjs/common';
 
 import {
@@ -16,8 +18,11 @@ import {
   ApiQuery,
   ApiTags,
 } from '@nestjs/swagger';
+import type { Request } from 'express';
 
 import { Public } from '../../../common/decorators/public.decorator';
+import type { AuthenticatedUser } from '../../../common/decorators/current-user.decorator';
+import { OptionalJwtAuthGuard } from '../../../common/guards/optional-jwt-auth.guard';
 
 import {
   apiErrorPayload,
@@ -35,6 +40,7 @@ import {
 
 @ApiTags('M02')
 @Public()
+@UseGuards(OptionalJwtAuthGuard)
 @Controller('products')
 export class PublicProductsController {
   constructor(
@@ -59,18 +65,24 @@ export class PublicProductsController {
     name: 'page',
     required: false,
     type: Number,
+    minimum: 1,
+    default: 1,
     example: 1,
   })
   @ApiQuery({
     name: 'limit',
     required: false,
     type: Number,
-    example: 20,
+    minimum: 1,
+    maximum: 100,
+    default: 12,
+    example: 12,
   })
   @ApiQuery({
     name: 'q',
     required: false,
     type: String,
+    maxLength: 100,
     example: 'áo',
   })
   @ApiQuery({
@@ -114,6 +126,14 @@ export class PublicProductsController {
     example: 500000,
   })
   @ApiQuery({
+    name: 'minDiscountPercent',
+    required: false,
+    type: Number,
+    minimum: 0,
+    maximum: 100,
+    example: 15,
+  })
+  @ApiQuery({
     name: 'sort',
     required: false,
     enum: [
@@ -123,7 +143,7 @@ export class PublicProductsController {
       'RELEVANCE',
     ],
     description:
-      'RELEVANCE theo FR-03.4: do khop tu khoa, con hang, ngay tao va ID.',
+      'Mặc định RELEVANCE khi có q, ngược lại là NEWEST. RELEVANCE xếp theo độ khớp từ khóa, còn hàng, ngày tạo và ID.',
   })
   @ApiOkResponse({
     description: 'Danh sách sản phẩm công khai.',
@@ -133,8 +153,9 @@ export class PublicProductsController {
   })
   findAll(
     @Query() query: PublicProductsQuery,
+    @Req() request: Request & { user?: AuthenticatedUser },
   ) {
-    return this.publicProductsService.findAll(query);
+    return this.publicProductsService.findAll(query, request.user?.id);
   }
 
   // ==========================================
@@ -212,9 +233,11 @@ export class PublicProductsController {
   })
   findOne(
     @Param('productId') productId: string,
+    @Req() request: Request & { user?: AuthenticatedUser },
   ) {
     return this.publicProductsService.findOne(
       productId,
+      request.user?.id,
     );
   }
 }

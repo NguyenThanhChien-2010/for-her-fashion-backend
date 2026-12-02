@@ -1,7 +1,7 @@
 import { INestApplication } from '@nestjs/common';
 import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
-import { ProductStatus } from '@prisma/client';
+import { ProductStatus, SyncState } from '@prisma/client';
 import request from 'supertest';
 import type { App } from 'supertest/types';
 
@@ -41,9 +41,27 @@ describe('M02 recently viewed product APIs', () => {
     status: ProductStatus.ACTIVE,
     version: 1,
     images: [
-      { fileId: 10, colorId: 4, sortOrder: 0 },
-      { fileId: 11, colorId: 4, sortOrder: 1 },
+      {
+        fileId: 10,
+        colorId: 4,
+        sortOrder: 0,
+        file: { storageKey: 'product-10.jpg' },
+      },
+      {
+        fileId: 11,
+        colorId: 4,
+        sortOrder: 1,
+        file: { storageKey: 'product-11.jpg' },
+      },
     ],
+    variants: [
+      {
+        colorId: 4,
+        color: { id: 4, name: 'Đỏ', hex: '#C62828' },
+        inventory: { quantity: 3, syncStatus: SyncState.CONFIRMED },
+      },
+    ],
+    wishlist: [{ userId: 3 }],
   };
 
   beforeAll(async () => {
@@ -125,9 +143,29 @@ describe('M02 recently viewed product APIs', () => {
         {
           id: '123',
           imageFileIds: ['10', '11'],
+          isWishlisted: true,
+          availability: 'AVAILABLE',
           images: [
-            { fileId: '10', colorId: '4', sortOrder: 0 },
-            { fileId: '11', colorId: '4', sortOrder: 1 },
+            {
+              fileId: '10',
+              colorId: '4',
+              sortOrder: 0,
+              url: '/uploads/product-10.jpg',
+            },
+            {
+              fileId: '11',
+              colorId: '4',
+              sortOrder: 1,
+              url: '/uploads/product-11.jpg',
+            },
+          ],
+          colors: [
+            {
+              id: '4',
+              name: 'Đỏ',
+              hex: '#C62828',
+              available: true,
+            },
           ],
           viewedAt: '2026-12-01T10:00:00.000Z',
         },

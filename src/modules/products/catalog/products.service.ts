@@ -8,8 +8,6 @@ import {
 } from '@nestjs/common';
 import {
   Prisma,
-  Product,
-  ProductImage,
   ProductStatus,
   UserRole,
 } from '@prisma/client';
@@ -28,6 +26,7 @@ import { ProductCreateDto } from './dto/product-create.dto';
 import { ProductPatchDto } from './dto/product-patch.dto';
 import { ProductImageDto } from './dto/product-image.dto';
 import { toPublicProductResponse } from './public-product.mapper';
+import { buildPublicProductInclude } from './public-product.query';
 
 export interface ProductRequester {
   id: number | string;
@@ -41,14 +40,18 @@ export interface ProductResponse {
   baseCode: string;
   categoryId: string;
   price: number;
+  salePrice: number;
   discountPercent: number;
   isNew: boolean;
   isBestSeller: boolean;
+  isWishlisted: boolean;
   description?: string;
   productDetails?: string;
   status: ProductStatus;
   imageFileIds: string[];
-  images?: ProductImageResponse[];
+  images: ProductImageResponse[];
+  colors: ProductColorResponse[];
+  availability: 'AVAILABLE' | 'OUT_OF_STOCK' | 'UNAVAILABLE';
   version: number;
 }
 
@@ -56,6 +59,14 @@ export interface ProductImageResponse {
   fileId: string;
   colorId: string | null;
   sortOrder: number;
+  url: string;
+}
+
+export interface ProductColorResponse {
+  id: string;
+  name: string;
+  hex: string | null;
+  available: boolean;
 }
 
 export interface PaginatedProducts {
@@ -67,9 +78,9 @@ export interface PaginatedProducts {
   };
 }
 
-type ProductWithImages = Product & {
-  images: ProductImage[];
-};
+type ProductWithRelations = Prisma.ProductGetPayload<{
+  include: ReturnType<typeof buildPublicProductInclude>;
+}>;
 
 interface ProductImageInput {
   fileId: number;
@@ -138,7 +149,7 @@ export class ProductsService {
     return this.parseId(match[1]);
   }
 
-  private toResponse(product: ProductWithImages): ProductResponse {
+  private toResponse(product: ProductWithRelations): ProductResponse {
     return toPublicProductResponse(product);
   }
 
@@ -365,11 +376,7 @@ export class ProductsService {
           { createdAt: 'desc' },
           { id: 'desc' },
         ],
-        include: {
-          images: {
-            orderBy: { sortOrder: 'asc' },
-          },
-        },
+        include: buildPublicProductInclude(),
       }),
       this.prisma.product.count(),
     ]);
@@ -461,11 +468,7 @@ export class ProductsService {
                 })),
               },
             },
-            include: {
-              images: {
-                orderBy: { sortOrder: 'asc' },
-              },
-            },
+            include: buildPublicProductInclude(),
           });
 
           const response = this.toResponse(created);
@@ -631,11 +634,7 @@ export class ProductsService {
 
         const current = await tx.product.findUnique({
           where: { id },
-          include: {
-            images: {
-              orderBy: { sortOrder: 'asc' },
-            },
-          },
+          include: buildPublicProductInclude(),
         });
 
         if (!current) {
@@ -714,11 +713,7 @@ export class ProductsService {
 
         const updated = await tx.product.findUniqueOrThrow({
           where: { id },
-          include: {
-            images: {
-              orderBy: { sortOrder: 'asc' },
-            },
-          },
+          include: buildPublicProductInclude(),
         });
 
         const before = this.toResponse(current);
