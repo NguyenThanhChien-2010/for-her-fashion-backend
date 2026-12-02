@@ -19,6 +19,7 @@ import { RolesGuard } from './common/guards/roles.guard';
 import { TransformResponseInterceptor } from './common/interceptors/transform-response.interceptor';
 
 import { AuthModule } from './modules/auth/auth.module';
+import { CartModule } from './modules/cart/cart.module';
 import { CategoriesModule } from './modules/categories/categories.module';
 import { ProductsModule } from './modules/products/products.module';
 import { InventoryModule } from './modules/inventory/inventory.module';
@@ -93,6 +94,9 @@ import { UploadsModule } from './modules/uploads/uploads.module';
     // BE-02: Inventory (M03)
     InventoryModule,
 
+    // BE-03: Cart (M04)
+    CartModule,
+
     // Shared: Uploads
     UploadsModule,
   ],
@@ -133,4 +137,4 @@ import { UploadsModule } from './modules/uploads/uploads.module';
     },
   ],
 })
-export class AppModule {}
+export class AppModule { }
