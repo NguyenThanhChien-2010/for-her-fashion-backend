@@ -4,11 +4,11 @@ import { strict as assert } from 'node:assert';
 import { HttpException } from '@nestjs/common';
 import { InventoryReason, Prisma, SyncState } from '@prisma/client';
 import { PrismaService } from '../src/modules/prisma/prisma.service';
-import { InventoryLedgerService } from '../src/modules/inventory/inventory-ledger.service';
-import { PendingInventoryEffectService } from '../src/modules/inventory/pending-inventory-effect.service';
-import { ReturnInventoryService } from '../src/modules/inventory/return-inventory.service';
-import type { PreparedReturnLine } from '../src/modules/inventory/return-inventory.service';
-import type { VerifiedReturnEvidence } from '../src/modules/inventory/return-inventory.contract';
+import { InventoryLedgerService } from '../src/modules/inventory/ledger/inventory-ledger.service';
+import { PendingInventoryEffectService } from '../src/modules/inventory/reconciliation/pending-inventory-effect.service';
+import { ReturnInventoryService } from '../src/modules/inventory/returns/return-inventory.service';
+import type { PreparedReturnLine } from '../src/modules/inventory/returns/return-inventory.service';
+import type { VerifiedReturnEvidence } from '../src/modules/inventory/returns/return-inventory.contract';
 import { capture, options, readFixture, runTag, verifyPriorReturns, verifyTarget } from './helpers/return-inventory-test.helper';
 import type { State } from './helpers/return-inventory-test.helper';
 
@@ -137,7 +137,7 @@ async function main() {
       receiptKind: 'CUSTOMER_RETURN', receiptId, orderId,
       outcome: 'NO_STOCK_CHANGE', restockedQuantity: 0,
     };
-    for (let attempt = 1; attempt <= 2; attempt++) {
+    const validationAttempts = [1, 2].map(async attempt => {
       await prisma.$transaction(async tx => {
         await verifyTarget(tx);
         assert.deepEqual(await capture(tx), before);
@@ -147,7 +147,8 @@ async function main() {
       }, options);
       assert.deepEqual(await readState(), before);
       console.log(`IT-R06 validation ${attempt}: NO_STOCK_CHANGE, all captured rows unchanged PASS`);
-    }
+    });
+    await Promise.all(validationAttempts);
     // This receipt has no linked source document. Even an empty snapshot list
     // must not bypass source validation. No receipt mutation is performed.
     const unlinkedEvidence: VerifiedReturnEvidence = {

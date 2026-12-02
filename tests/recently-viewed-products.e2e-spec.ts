@@ -8,8 +8,8 @@ import type { App } from 'supertest/types';
 import { TransformResponseInterceptor } from '../src/common/interceptors/transform-response.interceptor';
 import { RolesGuard } from '../src/common/guards/roles.guard';
 import { PrismaService } from '../src/modules/prisma/prisma.service';
-import { RecentlyViewedProductsController } from '../src/modules/products/recently-viewed-products.controller';
-import { RecentlyViewedProductsService } from '../src/modules/products/recently-viewed-products.service';
+import { RecentlyViewedProductsController } from '../src/modules/products/recently-viewed/recently-viewed-products.controller';
+import { RecentlyViewedProductsService } from '../src/modules/products/recently-viewed/recently-viewed-products.service';
 import {
   CatalogTestAuthGuard,
   createCatalogTestApp,

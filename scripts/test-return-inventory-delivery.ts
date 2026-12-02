@@ -4,11 +4,11 @@ import { strict as assert } from 'node:assert';
 import { HttpException } from '@nestjs/common';
 import { InventoryReason, Prisma, SyncState } from '@prisma/client';
 import { PrismaService } from '../src/modules/prisma/prisma.service';
-import { InventoryLedgerService } from '../src/modules/inventory/inventory-ledger.service';
-import { PendingInventoryEffectService } from '../src/modules/inventory/pending-inventory-effect.service';
-import { ReturnInventoryService } from '../src/modules/inventory/return-inventory.service';
-import type { PreparedReturnLine } from '../src/modules/inventory/return-inventory.service';
-import type { VerifiedReturnEvidence } from '../src/modules/inventory/return-inventory.contract';
+import { InventoryLedgerService } from '../src/modules/inventory/ledger/inventory-ledger.service';
+import { PendingInventoryEffectService } from '../src/modules/inventory/reconciliation/pending-inventory-effect.service';
+import { ReturnInventoryService } from '../src/modules/inventory/returns/return-inventory.service';
+import type { PreparedReturnLine } from '../src/modules/inventory/returns/return-inventory.service';
+import type { VerifiedReturnEvidence } from '../src/modules/inventory/returns/return-inventory.contract';
 import { capture, options, readFixture, restoreEvidence, runTag, verifyConfirmedReturn, verifyTarget } from './helpers/return-inventory-test.helper';
 import type { JsonEvidence, State } from './helpers/return-inventory-test.helper';
 

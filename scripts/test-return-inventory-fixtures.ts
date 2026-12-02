@@ -14,15 +14,15 @@ import {
   UserRole,
 } from '@prisma/client';
 import { PrismaService } from '../src/modules/prisma/prisma.service';
-import { InventoryLedgerService } from '../src/modules/inventory/inventory-ledger.service';
-import { OrderInventoryService } from '../src/modules/inventory/order-inventory.service';
-import { PendingInventoryEffectService } from '../src/modules/inventory/pending-inventory-effect.service';
-import { ReturnInventoryService } from '../src/modules/inventory/return-inventory.service';
+import { InventoryLedgerService } from '../src/modules/inventory/ledger/inventory-ledger.service';
+import { OrderInventoryService } from '../src/modules/inventory/orders/order-inventory.service';
+import { PendingInventoryEffectService } from '../src/modules/inventory/reconciliation/pending-inventory-effect.service';
+import { ReturnInventoryService } from '../src/modules/inventory/returns/return-inventory.service';
 import type {
   ReturnReceiptKind,
   VerifiedReturnEvidence,
   VerifiedReturnSourceSnapshot,
-} from '../src/modules/inventory/return-inventory.contract';
+} from '../src/modules/inventory/returns/return-inventory.contract';
 
 const database = 'for_her_fashion_m03_test';
 const txOptions = {

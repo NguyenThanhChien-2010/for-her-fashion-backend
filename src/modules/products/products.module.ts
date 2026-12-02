@@ -1,64 +1,28 @@
 
 import { Module } from '@nestjs/common';
+import { ProductsService } from './catalog/products.service';
+import { AdminProductsController } from './admin/admin-products.controller';
+import { PublicProductsService } from './catalog/public-products.service';
+import { PublicProductsController } from './catalog/public-products.controller';
 
-// ==========================================
-// ADMIN PRODUCTS
-// ==========================================
-
-import { ProductsService } from './products.service';
-import { AdminProductsController } from './admin-products.controller';
-
-// ==========================================
-// PUBLIC PRODUCTS
-// ==========================================
-
-import { PublicProductsService } from './public-products.service';
-import { PublicProductsController } from './public-products.controller';
-
-import { PublicProductsFiltersService } from './public-products-filters.service';
-import { PublicProductVariantsController } from './public-product-variants.controller';
-import { PublicProductVariantsService } from './public-product-variants.service';
-import { RecentlyViewedProductsController } from './recently-viewed-products.controller';
-import { RecentlyViewedProductsService } from './recently-viewed-products.service';
-
-// ==========================================
-// COLORS & SIZES
-// ==========================================
-
-import { ProductOptionsService } from './product-options.service';
-
+import { PublicProductsFiltersService } from './catalog/public-products-filters.service';
+import { PublicProductVariantsController } from './variants/public-product-variants.controller';
+import { PublicProductVariantsService } from './variants/public-product-variants.service';
+import { RecentlyViewedProductsController } from './recently-viewed/recently-viewed-products.controller';
+import { RecentlyViewedProductsService } from './recently-viewed/recently-viewed-products.service';
+import { ProductOptionsService } from './options/product-options.service';
 import {
   AdminColorsController,
   AdminSizesController,
-} from './admin-product-options.controller';
-
-// ==========================================
-// PRODUCT VARIANTS / SKU
-// ==========================================
-
-import { ProductVariantsService } from './product-variants.service';
-import { AdminProductVariantsController } from './admin-product-variants.controller';
-import { AdminVariantsController } from './admin-variants.controller';
-import { VariantPatchService } from './variant-patch.service';
-
-// ==========================================
-// ADMIN SIZE CHARTS
-// ==========================================
-
-import { SizeChartsService } from './size-charts.service';
-import { AdminSizeChartsController } from './admin-size-charts.controller';
-
-// ==========================================
-// PUBLIC SIZE CHARTS
-// ==========================================
-
-import { PublicSizeChartService } from './public-size-chart.service';
-import { PublicSizeChartController } from './public-size-chart.controller';
-
-// ==========================================
-// PRODUCTS MODULE
-// ==========================================
-
+} from './admin/admin-product-options.controller';
+import { ProductVariantsService } from './variants/product-variants.service';
+import { AdminProductVariantsController } from './admin/admin-product-variants.controller';
+import { AdminVariantsController } from './admin/admin-variants.controller';
+import { VariantPatchService } from './variants/variant-patch.service';
+import { SizeChartsService } from './size-charts/size-charts.service';
+import { AdminSizeChartsController } from './admin/admin-size-charts.controller';
+import { PublicSizeChartService } from './size-charts/public-size-chart.service';
+import { PublicSizeChartController } from './size-charts/public-size-chart.controller';
 @Module({
   controllers: [
     // Admin Products

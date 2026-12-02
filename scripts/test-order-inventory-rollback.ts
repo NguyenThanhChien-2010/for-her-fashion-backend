@@ -13,8 +13,8 @@ import {
 } from '@prisma/client';
 
 import { PrismaService } from '../src/modules/prisma/prisma.service';
-import { InventoryLedgerService } from '../src/modules/inventory/inventory-ledger.service';
-import { OrderInventoryService } from '../src/modules/inventory/order-inventory.service';
+import { InventoryLedgerService } from '../src/modules/inventory/ledger/inventory-ledger.service';
+import { OrderInventoryService } from '../src/modules/inventory/orders/order-inventory.service';
 
 const expectedDatabase = 'for_her_fashion_m03_test';
 

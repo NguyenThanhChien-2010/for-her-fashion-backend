@@ -2,19 +2,19 @@ import { Module } from '@nestjs/common';
 
 import { PrismaModule } from '../prisma/prisma.module';
 
-import { InventoryService } from './inventory.service';
-import { PublicInventoryController } from './public-inventory.controller';
+import { InventoryService } from './public/inventory.service';
+import { PublicInventoryController } from './public/public-inventory.controller';
 
-import { AdminInventoryService } from './admin-inventory.service';
-import { InventoryMovementService } from './inventory-movement.service';
-import { InventoryLedgerService } from './inventory-ledger.service';
-import { OrderInventoryService } from './order-inventory.service';
-import { ReturnInventoryService } from './return-inventory.service';
-import { InventoryAdjustmentService } from './inventory-adjustment.service';
-import { AdminInventoryAdjustmentController } from './admin-inventory-adjustment.controller';
-import { PendingInventoryEffectService } from './pending-inventory-effect.service';
-import { InventoryReconciliationService } from './inventory-reconciliation.service';
-import { AdminInventoryController } from './admin-inventory.controller';
+import { AdminInventoryService } from './admin/admin-inventory.service';
+import { InventoryMovementService } from './ledger/inventory-movement.service';
+import { InventoryLedgerService } from './ledger/inventory-ledger.service';
+import { OrderInventoryService } from './orders/order-inventory.service';
+import { ReturnInventoryService } from './returns/return-inventory.service';
+import { InventoryAdjustmentService } from './adjustments/inventory-adjustment.service';
+import { AdminInventoryAdjustmentController } from './adjustments/admin-inventory-adjustment.controller';
+import { PendingInventoryEffectService } from './reconciliation/pending-inventory-effect.service';
+import { InventoryReconciliationService } from './reconciliation/inventory-reconciliation.service';
+import { AdminInventoryController } from './admin/admin-inventory.controller';
 
 @Module({
   imports: [PrismaModule],

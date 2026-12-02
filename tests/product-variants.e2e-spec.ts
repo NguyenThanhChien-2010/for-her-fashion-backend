@@ -12,15 +12,8 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import type { App } from 'supertest/types';
 
-import { AdminProductVariantsController } from '../src/modules/products/admin-product-variants.controller';
-import { ProductVariantsService } from '../src/modules/products/product-variants.service';
-
-
-
-
-
-
-
+import { AdminProductVariantsController } from '../src/modules/products/admin/admin-product-variants.controller';
+import { ProductVariantsService } from '../src/modules/products/variants/product-variants.service';
 
 const tx = {
   $queryRaw: jest.fn(),
