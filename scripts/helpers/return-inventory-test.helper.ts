@@ -2,7 +2,7 @@ import { strict as assert } from 'node:assert';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { InventoryReason, Prisma, SyncState } from '@prisma/client';
-import type { VerifiedReturnEvidence } from '../../src/modules/inventory/return-inventory.contract';
+import type { VerifiedReturnEvidence } from '../../src/modules/inventory/returns/return-inventory.contract';
 
 // Shared checks for the historical IT-R01–R07 fixtures only.
 // Do not use these fixtures on an already-advanced database baseline.

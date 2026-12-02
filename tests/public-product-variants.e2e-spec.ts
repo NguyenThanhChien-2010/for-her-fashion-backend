@@ -9,13 +9,16 @@ import {
 } from '@nestjs/core';
 
 import { Test } from '@nestjs/testing';
-import { ProductStatus } from '@prisma/client';
+import {
+  ProductStatus,
+  SyncState,
+} from '@prisma/client';
 
 import request from 'supertest';
 import type { App } from 'supertest/types';
 
-import { PublicProductVariantsController } from '../src/modules/products/public-product-variants.controller';
-import { PublicProductVariantsService } from '../src/modules/products/public-product-variants.service';
+import { PublicProductVariantsController } from '../src/modules/products/variants/public-product-variants.controller';
+import { PublicProductVariantsService } from '../src/modules/products/variants/public-product-variants.service';
 import { PrismaService } from '../src/modules/prisma/prisma.service';
 import { JwtAuthGuard } from '../src/common/guards/jwt-auth.guard';
 import { RolesGuard } from '../src/common/guards/roles.guard';
@@ -31,6 +34,10 @@ const variants = [
     sku: 'BE02-TEST-P3-RED-M',
     isActive: true,
     version: 2,
+    inventory: {
+      quantity: 8,
+      syncStatus: SyncState.CONFIRMED,
+    },
   },
   {
     id: 2,
@@ -40,6 +47,10 @@ const variants = [
     sku: 'BE02-TEST-P3-RED-L',
     isActive: true,
     version: 1,
+    inventory: {
+      quantity: 0,
+      syncStatus: SyncState.CONFIRMED,
+    },
   },
   {
     id: 3,
@@ -49,6 +60,10 @@ const variants = [
     sku: 'BE02-TEST-P3-BLUE-M',
     isActive: true,
     version: 1,
+    inventory: {
+      quantity: 5,
+      syncStatus: SyncState.PENDING,
+    },
   },
   {
     id: 4,
@@ -58,6 +73,10 @@ const variants = [
     sku: 'BE02-INACTIVE-SKU',
     isActive: false,
     version: 1,
+    inventory: {
+      quantity: 4,
+      syncStatus: SyncState.CONFIRMED,
+    },
   },
   {
     id: 5,
@@ -67,6 +86,10 @@ const variants = [
     sku: 'BE02-OTHER-PRODUCT',
     isActive: true,
     version: 1,
+    inventory: {
+      quantity: 7,
+      syncStatus: SyncState.CONFIRMED,
+    },
   },
 ];
 
@@ -189,13 +212,28 @@ describe('BE-02 M02 Public Product Variants HTTP E2E', () => {
     expect(res.body).toMatchObject({
       data: {
         items: [
-          { id: '1' },
-          { id: '2' },
-          { id: '3' },
+          {
+            variantId: '1',
+            availableQuantity: 8,
+            availability: 'AVAILABLE',
+            syncStatus: 'CONFIRMED',
+          },
+          {
+            variantId: '2',
+            availableQuantity: 0,
+            availability: 'OUT_OF_STOCK',
+            syncStatus: 'CONFIRMED',
+          },
+          {
+            variantId: '3',
+            availableQuantity: 5,
+            availability: 'UNAVAILABLE',
+            syncStatus: 'PENDING',
+          },
         ],
         pagination: {
           page: 1,
-          limit: 20,
+          limit: 100,
           total: 3,
         },
       },
@@ -230,8 +268,8 @@ describe('BE-02 M02 Public Product Variants HTTP E2E', () => {
     expect(res.body).toMatchObject({
       data: {
         items: [
-          { id: '1', colorId: '1' },
-          { id: '2', colorId: '1' },
+          { variantId: '1', colorId: '1' },
+          { variantId: '2', colorId: '1' },
         ],
         pagination: {
           total: 2,
@@ -252,8 +290,8 @@ describe('BE-02 M02 Public Product Variants HTTP E2E', () => {
     expect(res.body).toMatchObject({
       data: {
         items: [
-          { id: '1', sizeCode: 'M' },
-          { id: '3', sizeCode: 'M' },
+          { variantId: '1', sizeCode: 'M' },
+          { variantId: '3', sizeCode: 'M' },
         ],
         pagination: {
           total: 2,
@@ -276,7 +314,7 @@ describe('BE-02 M02 Public Product Variants HTTP E2E', () => {
       data: {
         items: [
           {
-            id: '1',
+            variantId: '1',
             colorId: '1',
             sizeCode: 'M',
             sku: 'BE02-TEST-P3-RED-M',
@@ -322,7 +360,7 @@ describe('BE-02 M02 Public Product Variants HTTP E2E', () => {
     expect(res.body).toMatchObject({
       data: {
         items: [
-          { id: '3' },
+          { variantId: '3' },
         ],
         pagination: {
           page: 2,

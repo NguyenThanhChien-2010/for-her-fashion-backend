@@ -1,7 +1,4 @@
 import { createCatalogTestApp } from './helpers/catalog-e2e.helper';
-
-
-
 import { CanActivate, ExecutionContext, HttpStatus, Injectable, INestApplication, Module, UnauthorizedException } from '@nestjs/common';
 
 import {
@@ -21,19 +18,14 @@ import type { App } from 'supertest/types';
 import {
   AdminColorsController,
   AdminSizesController,
-} from '../src/modules/products/admin-product-options.controller';
+} from '../src/modules/products/admin/admin-product-options.controller';
 
-import { ProductOptionsService } from '../src/modules/products/product-options.service';
+import { ProductOptionsService } from '../src/modules/products/options/product-options.service';
 import { PrismaService } from '../src/modules/prisma/prisma.service';
 import { IdempotencyService } from '../src/common/services/idempotency.service';
 
 import { RolesGuard } from '../src/common/guards/roles.guard';
 import { TransformResponseInterceptor } from '../src/common/interceptors/transform-response.interceptor';
-
-
-// ==========================================
-// PRISMA MOCK
-// ==========================================
 
 const prismaMock = {
   color: {
@@ -49,10 +41,6 @@ const prismaMock = {
 const idempotencyMock = {
   execute: jest.fn(),
 };
-
-// ==========================================
-// AUTH GUARD GIẢ LẬP CHO E2E
-// ==========================================
 
 // Không dùng JWT thật.
 // Các header test-admin, test-staff và
@@ -90,10 +78,6 @@ class TestAuthGuard implements CanActivate {
   }
 }
 
-// ==========================================
-// TEST MODULE
-// ==========================================
-
 @Module({
   controllers: [
     AdminColorsController,
@@ -124,10 +108,6 @@ class TestAuthGuard implements CanActivate {
   ],
 })
 class ProductOptionsE2eModule {}
-
-// ==========================================
-// HTTP E2E TESTS
-// ==========================================
 
 describe('BE-02 Product Options HTTP E2E', () => {
   let app: INestApplication<App>;

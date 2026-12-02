@@ -1,7 +1,7 @@
 import { HttpException } from '@nestjs/common';
 import { DeliveryStatus, ReturnStatus, SyncState } from '@prisma/client';
-import type { PreparedReturnReceipt } from '../../src/modules/inventory/return-inventory.service';
-import type { VerifiedReturnEvidence } from '../../src/modules/inventory/return-inventory.contract';
+import type { PreparedReturnReceipt } from '../../src/modules/inventory/returns/return-inventory.service';
+import type { VerifiedReturnEvidence } from '../../src/modules/inventory/returns/return-inventory.contract';
 
 export const RECEIPT_ID = 15;
 const RECEIVED_AT = new Date('2020-01-01T00:00:00.000Z');

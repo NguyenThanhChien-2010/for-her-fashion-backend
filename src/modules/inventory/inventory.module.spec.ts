@@ -2,8 +2,8 @@ import { Test, TestingModule } from '@nestjs/testing';
 
 import { PrismaService } from '../prisma/prisma.service';
 import { InventoryModule } from './inventory.module';
-import { InventoryLedgerService } from './inventory-ledger.service';
-import { OrderInventoryService } from './order-inventory.service';
+import { InventoryLedgerService } from './ledger/inventory-ledger.service';
+import { OrderInventoryService } from './orders/order-inventory.service';
 
 describe('InventoryModule - dependency injection', () => {
   const consumerToken = 'M03_TEST_CONSUMER';

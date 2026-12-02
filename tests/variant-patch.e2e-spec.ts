@@ -8,8 +8,8 @@ import { UserRole } from '@prisma/client';
 import request from 'supertest';
 import type { App } from 'supertest/types';
 
-import { AdminVariantsController } from '../src/modules/products/admin-variants.controller';
-import { VariantPatchService } from '../src/modules/products/variant-patch.service';
+import { AdminVariantsController } from '../src/modules/products/admin/admin-variants.controller';
+import { VariantPatchService } from '../src/modules/products/variants/variant-patch.service';
 import { PrismaService } from '../src/modules/prisma/prisma.service';
 import { RolesGuard } from '../src/common/guards/roles.guard';
 import { TransformResponseInterceptor } from '../src/common/interceptors/transform-response.interceptor';

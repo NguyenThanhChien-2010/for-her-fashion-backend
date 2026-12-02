@@ -1880,9 +1880,9 @@ paths:
     get:
       tags:
       - M02
-      summary: Biến thể và SKU của sản phẩm
+      summary: Lấy size và tồn kho theo màu sản phẩm
       operationId: m02_get_products_productId_variants
-      description: Biến thể và SKU của sản phẩm
+      description: Trả các biến thể đang bán theo thứ tự size, kèm tồn khả dụng để giao diện mở bảng size chỉ với một request. Truyền colorId khi khách đã chọn màu; size hết hàng vẫn được trả về với availability là OUT_OF_STOCK để giao diện khóa lựa chọn.
       x-module: M02
       x-sequence-diagrams:
       - SD-05
@@ -1909,7 +1909,7 @@ paths:
                       items:
                         type: array
                         items:
-                          $ref: '#/components/schemas/Variant'
+                          $ref: '#/components/schemas/ProductVariantOption'
                       pagination:
                         $ref: '#/components/schemas/Pagination'
                     required:
@@ -1923,11 +1923,25 @@ paths:
                 - traceId
               example:
                 data:
-                  items: []
+                  items:
+                  - variantId: '123'
+                    colorId: '2'
+                    sizeCode: M
+                    sku: AD10005DOM
+                    availableQuantity: 8
+                    availability: AVAILABLE
+                    syncStatus: CONFIRMED
+                  - variantId: '124'
+                    colorId: '2'
+                    sizeCode: L
+                    sku: AD10005DOL
+                    availableQuantity: 0
+                    availability: OUT_OF_STOCK
+                    syncStatus: CONFIRMED
                   pagination:
                     page: 1
-                    limit: 20
-                    total: 0
+                    limit: 100
+                    total: 2
                 traceId: req-example-001
         '400':
           $ref: '#/components/responses/Error400'
@@ -1963,6 +1977,7 @@ paths:
           pattern: '^(?:[1-9][0-9]{0,8}|1[0-9]{9}|20[0-9]{8}|21[0-3][0-9]{7}|214[0-6][0-9]{6}|2147[0-3][0-9]{5}|21474[0-7][0-9]{4}|214748[0-2][0-9]{3}|2147483[0-5][0-9]{2}|21474836[0-3][0-9]|214748364[0-7])$'
           description: ID nội bộ dạng chuỗi Int32 trong phạm vi 1–2147483647.
           example: '123'
+        description: Màu khách đã chọn trên thẻ sản phẩm; khi truyền, response chỉ gồm các size của màu này.
       - name: sizeCode
         in: query
         required: false
@@ -1982,7 +1997,7 @@ paths:
           type: integer
           minimum: 1
           maximum: 100
-          default: 20
+          default: 100
   /variants/{variantId}/availability:
     get:
       tags:
@@ -4046,6 +4061,7 @@ paths:
                     productName: Áo dài Mộc Tâm
                     slug: ao-dai-moc-tam
                     price: 350000
+                    salePrice: 297500
                     discountPercent: 15
                     isNew: true
                     isBestSeller: false
@@ -4053,6 +4069,11 @@ paths:
                     - fileId: '10'
                       colorId: '2'
                       sortOrder: 0
+                    colors:
+                    - id: '2'
+                      name: Đỏ
+                      hex: '#C62828'
+                      available: true
                     availability: AVAILABLE
                   pagination:
                     page: 1
@@ -4134,6 +4155,7 @@ paths:
                   productName: Áo dài Mộc Tâm
                   slug: ao-dai-moc-tam
                   price: 350000
+                  salePrice: 297500
                   discountPercent: 15
                   isNew: true
                   isBestSeller: false
@@ -4141,6 +4163,11 @@ paths:
                   - fileId: '10'
                     colorId: '2'
                     sortOrder: 0
+                  colors:
+                  - id: '2'
+                    name: Đỏ
+                    hex: '#C62828'
+                    available: true
                   availability: AVAILABLE
                 traceId: req-example-001
         '400':
@@ -4248,24 +4275,6 @@ paths:
                 required:
                 - data
                 - traceId
-              example:
-                data:
-                  id: '123'
-                  version: 3
-                  items:
-                  - id: '123'
-                    variantId: '123'
-                    sku: AD10005DOS
-                    quantity: 2
-                    selected: true
-                    unitPrice: 350000
-                    availableQuantity: 8
-                    eligible: true
-                  subtotal: 700000
-                  discountAmount: 0
-                  shippingFee: 30000
-                  totalAmount: 730000
-                traceId: req-example-001
         '400':
           $ref: '#/components/responses/Error400'
         '401':
@@ -4319,24 +4328,6 @@ paths:
                 required:
                 - data
                 - traceId
-              example:
-                data:
-                  id: '123'
-                  version: 3
-                  items:
-                  - id: '123'
-                    variantId: '123'
-                    sku: AD10005DOS
-                    quantity: 2
-                    selected: true
-                    unitPrice: 350000
-                    availableQuantity: 8
-                    eligible: true
-                  subtotal: 700000
-                  discountAmount: 0
-                  shippingFee: 30000
-                  totalAmount: 730000
-                traceId: req-example-001
         '400':
           $ref: '#/components/responses/Error400'
         '401':
@@ -4401,24 +4392,6 @@ paths:
                 required:
                 - data
                 - traceId
-              example:
-                data:
-                  id: '123'
-                  version: 3
-                  items:
-                  - id: '123'
-                    variantId: '123'
-                    sku: AD10005DOS
-                    quantity: 2
-                    selected: true
-                    unitPrice: 350000
-                    availableQuantity: 8
-                    eligible: true
-                  subtotal: 700000
-                  discountAmount: 0
-                  shippingFee: 30000
-                  totalAmount: 730000
-                traceId: req-example-001
         '400':
           $ref: '#/components/responses/Error400'
         '401':
@@ -4490,24 +4463,6 @@ paths:
                 required:
                 - data
                 - traceId
-              example:
-                data:
-                  id: '123'
-                  version: 3
-                  items:
-                  - id: '123'
-                    variantId: '123'
-                    sku: AD10005DOS
-                    quantity: 2
-                    selected: true
-                    unitPrice: 350000
-                    availableQuantity: 8
-                    eligible: true
-                  subtotal: 700000
-                  discountAmount: 0
-                  shippingFee: 30000
-                  totalAmount: 730000
-                traceId: req-example-001
         '400':
           $ref: '#/components/responses/Error400'
         '401':
@@ -4570,24 +4525,6 @@ paths:
                 required:
                 - data
                 - traceId
-              example:
-                data:
-                  id: '123'
-                  version: 3
-                  items:
-                  - id: '123'
-                    variantId: '123'
-                    sku: AD10005DOS
-                    quantity: 2
-                    selected: true
-                    unitPrice: 350000
-                    availableQuantity: 8
-                    eligible: true
-                  subtotal: 700000
-                  discountAmount: 0
-                  shippingFee: 30000
-                  totalAmount: 730000
-                traceId: req-example-001
         '400':
           $ref: '#/components/responses/Error400'
         '401':
@@ -4654,19 +4591,6 @@ paths:
                 required:
                 - data
                 - traceId
-              example:
-                data:
-                  id: '123'
-                  source: CART
-                  items:
-                  - id: '123'
-                    variantId: '123'
-                    sku: AD10005DOS
-                    quantity: 1
-                    selected: true
-                    unitPrice: 350000
-                    eligible: true
-                traceId: req-example-001
         '400':
           $ref: '#/components/responses/Error400'
         '401':
@@ -4725,15 +4649,35 @@ paths:
               example:
                 data:
                   id: '123'
-                  source: CART
+                  source: BUY_NOW
                   items:
                   - id: '123'
                     variantId: '123'
-                    sku: AD10005DOS
+                    productId: '123'
+                    productName: Áo dài dáng thanh lịch
+                    slug: ao-dai-dang-thanh-lich
+                    images:
+                    - fileId: '10'
+                      colorId: '2'
+                      sortOrder: 0
+                    color:
+                      id: '2'
+                      name: Đỏ
+                      hex: '#C62828'
+                    size:
+                      code: M
+                      label: M
+                    sku: AD10005DOM
                     quantity: 1
                     selected: true
+                    originalUnitPrice: 350000
+                    discountPercent: 0
                     unitPrice: 350000
+                    lineTotal: 350000
+                    availableQuantity: 8
+                    availability: AVAILABLE
                     eligible: true
+                    ineligibleReason: null
                 traceId: req-example-001
         '400':
           $ref: '#/components/responses/Error400'
@@ -4801,28 +4745,6 @@ paths:
                 required:
                 - data
                 - traceId
-              example:
-                data:
-                  id: '123'
-                  checkoutContextId: '123'
-                  items:
-                  - id: '123'
-                    variantId: '123'
-                    sku: AD10005DOS
-                    quantity: 1
-                    selected: true
-                    unitPrice: 350000
-                    eligible: true
-                  subtotal: 350000
-                  discountAmount: 35000
-                  shippingFee: 30000
-                  totalAmount: 345000
-                  currency: VND
-                  promotionType: MEMBER
-                  requiresVerification: false
-                  membershipTier: VIP
-                  promotionPercent: 10
-                traceId: req-example-001
         '400':
           $ref: '#/components/responses/Error400'
         '401':
@@ -5536,11 +5458,31 @@ paths:
                 - traceId
               example:
                 data:
-                  items: []
+                  items:
+                  - id: '123'
+                    code: FORHER10
+                    percent: 10
+                    maxDiscountAmount: 100000
+                    minSubtotal: 500000
+                    startsAt: '2026-11-25T00:00:00Z'
+                    endsAt: '2026-12-25T23:59:59Z'
+                    isActive: true
+                    status: ACTIVE
+                    version: 3
+                  - id: '124'
+                    code: FORHER15
+                    percent: 15
+                    maxDiscountAmount: 150000
+                    minSubtotal: 800000
+                    startsAt: '2026-12-15T00:00:00Z'
+                    endsAt: '2026-12-31T23:59:59Z'
+                    isActive: true
+                    status: UPCOMING
+                    version: 1
                   pagination:
                     page: 1
                     limit: 20
-                    total: 0
+                    total: 2
                 traceId: req-example-001
         '400':
           $ref: '#/components/responses/Error400'
@@ -5576,6 +5518,74 @@ paths:
           minimum: 1
           maximum: 100
           default: 20
+      - name: q
+        in: query
+        required: false
+        description: Tìm kiếm không phân biệt hoa thường theo mã ưu đãi.
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 40
+          example: FORHER
+      - name: status
+        in: query
+        required: false
+        description: Lọc theo trạng thái hiệu lực được backend tính từ isActive và thời gian áp dụng.
+        schema:
+          type: string
+          enum:
+          - UPCOMING
+          - ACTIVE
+          - EXPIRED
+          - INACTIVE
+          example: ACTIVE
+      - name: activeOn
+        in: query
+        required: false
+        description: Lấy các mã có khoảng áp dụng chứa ngày này theo giờ Việt Nam (UTC+07:00); dùng cho bộ lọc ngày trên giao diện.
+        schema:
+          type: string
+          format: date
+          example: '2026-12-02'
+      - name: activeFrom
+        in: query
+        required: false
+        description: Ngày bắt đầu khoảng lọc thời gian áp dụng theo giờ Việt Nam (UTC+07:00).
+        schema:
+          type: string
+          format: date
+          example: '2026-12-01'
+      - name: activeTo
+        in: query
+        required: false
+        description: Ngày kết thúc khoảng lọc thời gian áp dụng; trả các mã có thời gian áp dụng giao với khoảng activeFrom-activeTo.
+        schema:
+          type: string
+          format: date
+          example: '2026-12-31'
+      - name: sortBy
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - code
+          - percent
+          - minSubtotal
+          - maxDiscountAmount
+          - startsAt
+          - endsAt
+          - createdAt
+          default: createdAt
+      - name: sortOrder
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - asc
+          - desc
+          default: desc
     post:
       tags:
       - M05
@@ -5615,10 +5625,13 @@ paths:
                   id: '123'
                   code: FORHER10
                   percent: 10
+                  maxDiscountAmount: 100000
+                  minSubtotal: 500000
                   startsAt: '2026-11-17T07:00:00Z'
                   endsAt: '2026-12-17T07:00:00Z'
                   isActive: true
-                  version: 3
+                  status: ACTIVE
+                  version: 1
                 traceId: req-example-001
         '400':
           $ref: '#/components/responses/Error400'
@@ -5649,6 +5662,8 @@ paths:
             example:
               code: FORHER10
               percent: 10
+              maxDiscountAmount: 100000
+              minSubtotal: 500000
               startsAt: '2026-11-17T07:00:00Z'
               endsAt: '2026-12-17T07:00:00Z'
               isActive: true
@@ -5693,9 +5708,12 @@ paths:
                   id: '123'
                   code: FORHER10
                   percent: 10
+                  maxDiscountAmount: 100000
+                  minSubtotal: 500000
                   startsAt: '2026-11-17T07:00:00Z'
                   endsAt: '2026-12-17T07:00:00Z'
                   isActive: true
+                  status: ACTIVE
                   version: 3
                 traceId: req-example-001
         '400':
@@ -5763,11 +5781,14 @@ paths:
                 data:
                   id: '123'
                   code: FORHER10
-                  percent: 10
+                  percent: 12
+                  maxDiscountAmount: 120000
+                  minSubtotal: 600000
                   startsAt: '2026-11-17T07:00:00Z'
                   endsAt: '2026-12-17T07:00:00Z'
                   isActive: true
-                  version: 3
+                  status: ACTIVE
+                  version: 4
                 traceId: req-example-001
         '400':
           $ref: '#/components/responses/Error400'
@@ -5804,7 +5825,12 @@ paths:
               $ref: '#/components/schemas/VoucherPatch'
             example:
               version: 3
-              code: FORHER10
+              percent: 12
+              maxDiscountAmount: 120000
+              minSubtotal: 600000
+              startsAt: '2026-11-17T07:00:00Z'
+              endsAt: '2026-12-17T07:00:00Z'
+              isActive: true
     delete:
       tags:
       - M05
@@ -9308,6 +9334,176 @@ paths:
           minimum: 1
           maximum: 100
           default: 20
+  /admin/memberships/history:
+    get:
+      tags:
+      - M09
+      summary: Lịch sử tích lũy toàn hệ thống
+      operationId: m09_get_admin_memberships_history
+      description: Tìm kiếm và lọc lịch sử tích lũy của tất cả khách hàng theo phạm vi quyền.
+      x-module: M09
+      x-sequence-diagrams:
+      - SD-14
+      x-use-cases:
+      - UC-A14
+      x-roles:
+      - ADMIN
+      - STAFF
+      responses:
+        '200':
+          description: Xử lý thành công.
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Mã truy vết.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/AdminMembershipHistory'
+                      pagination:
+                        $ref: '#/components/schemas/Pagination'
+                    required:
+                    - items
+                    - pagination
+                  traceId:
+                    type: string
+                    example: req-example-001
+                required:
+                - data
+                - traceId
+              example:
+                data:
+                  items:
+                  - id: '123'
+                    accountId: '45'
+                    customerName: Nguyễn An
+                    email: an@example.com
+                    phone: 0901234567
+                    tier: VIP
+                    syncStatus: CONFIRMED
+                    type: ACCRUAL
+                    spentDelta: 500000
+                    balanceSpent: 20500000
+                    tierBefore: LOYAL
+                    tierAfter: VIP
+                    sourceInvoiceCode: HD-000123
+                    sourceChannel: ONLINE
+                    occurredAt: '2026-12-02T08:00:00Z'
+                  pagination:
+                    page: 1
+                    limit: 20
+                    total: 1
+                traceId: req-example-001
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          $ref: '#/components/responses/Error503'
+      parameters:
+      - name: q
+        in: query
+        required: false
+        description: Tìm kiếm không phân biệt hoa thường theo tên, email hoặc số điện thoại khách hàng.
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 191
+          example: Nguyễn An
+      - name: tier
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - UNRANKED
+          - LOYAL
+          - VIP
+          - SUPER_VIP
+          example: VIP
+      - name: syncStatus
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - CONFIRMED
+          - PENDING
+          - NEEDS_VERIFICATION
+          example: CONFIRMED
+      - name: type
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - ACCRUAL
+          - RETURN_ADJUSTMENT
+          - TIER_CHANGE
+          - BIRTHDAY_USAGE
+          example: ACCRUAL
+      - name: from
+        in: query
+        required: false
+        description: Ngày phát sinh bắt đầu, bao gồm cả ngày này theo giờ Việt Nam (UTC+07:00).
+        schema:
+          type: string
+          format: date
+          example: '2026-12-01'
+      - name: to
+        in: query
+        required: false
+        description: Ngày phát sinh kết thúc, bao gồm cả ngày này theo giờ Việt Nam (UTC+07:00).
+        schema:
+          type: string
+          format: date
+          example: '2026-12-31'
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+      - name: sortOrder
+        in: query
+        required: false
+        description: Sắp xếp theo occurredAt.
+        schema:
+          type: string
+          enum:
+          - asc
+          - desc
+          default: desc
   /admin/memberships/{accountId}/history:
     get:
       tags:
@@ -9512,7 +9708,7 @@ paths:
                 - traceId
               example:
                 data:
-                  version: 3
+                  version: 4
                   tiers:
                   - tier: LOYAL
                     threshold: 10000000
@@ -10879,6 +11075,56 @@ components:
       - sku
       - status
       - version
+    ProductVariantOption:
+      type: object
+      description: Lựa chọn size của một màu trên giao diện mua hàng.
+      properties:
+        variantId:
+          type: string
+          pattern: ^[1-9][0-9]*$
+          description: ID biến thể dùng trực tiếp khi thêm vào giỏ hoặc Mua ngay.
+          example: '123'
+        colorId:
+          type: string
+          pattern: ^[1-9][0-9]*$
+          description: ID màu của biến thể.
+          example: '2'
+        sizeCode:
+          type: string
+          example: M
+        sku:
+          type: string
+          example: AD10005DOM
+        availableQuantity:
+          type: integer
+          format: int64
+          minimum: 0
+          example: 8
+          description: Số lượng khả dụng gần nhất; không phải giữ hàng.
+        availability:
+          type: string
+          enum:
+          - AVAILABLE
+          - OUT_OF_STOCK
+          - UNAVAILABLE
+          example: AVAILABLE
+        syncStatus:
+          type: string
+          enum:
+          - CONFIRMED
+          - PENDING
+          - NEEDS_RECONCILIATION
+          example: CONFIRMED
+          description: Trạng thái xác nhận tồn; giao diện không nên cho chọn khi khác CONFIRMED.
+      required:
+      - variantId
+      - colorId
+      - sizeCode
+      - sku
+      - availableQuantity
+      - availability
+      - syncStatus
+      additionalProperties: false
     Inventory:
       type: object
       properties:
@@ -11477,6 +11723,12 @@ components:
           minimum: 1
           example: 350000
           description: Giá niêm yết bằng VND nguyên, không dùng số thực.
+        salePrice:
+          type: integer
+          format: int64
+          minimum: 0
+          example: 297500
+          description: Giá bán hiện tại do backend tính sau giảm giá, bằng VND nguyên.
         discountPercent:
           type: integer
           minimum: 0
@@ -11497,6 +11749,11 @@ components:
           description: Ảnh sản phẩm theo thứ tự hiển thị; giao diện dùng ảnh đầu tiên làm ảnh đại diện.
           items:
             $ref: '#/components/schemas/ProductImage'
+        colors:
+          type: array
+          description: Các màu có biến thể đang bán, dùng để hiển thị chấm màu trên thẻ sản phẩm.
+          items:
+            $ref: '#/components/schemas/WishlistColor'
         availability:
           type: string
           enum:
@@ -11509,11 +11766,39 @@ components:
       - productName
       - slug
       - price
+      - salePrice
       - discountPercent
       - isNew
       - isBestSeller
       - images
+      - colors
       - availability
+    WishlistColor:
+      type: object
+      properties:
+        id:
+          type: string
+          pattern: ^[1-9][0-9]*$
+          description: ID màu.
+          example: '2'
+        name:
+          type: string
+          example: Đỏ
+        hex:
+          type: string
+          nullable: true
+          pattern: '^#[0-9A-Fa-f]{6}$'
+          example: '#C62828'
+        available:
+          type: boolean
+          description: Có ít nhất một biến thể màu này đang bán và còn hàng.
+          example: true
+      required:
+      - id
+      - name
+      - hex
+      - available
+      additionalProperties: false
     CartItem:
       type: object
       properties:
@@ -11527,14 +11812,34 @@ components:
           pattern: ^[1-9][0-9]*$
           description: ID nội bộ dạng chuỗi để không mất chính xác số nguyên lớn.
           example: '123'
+        productId:
+          type: string
+          pattern: ^[1-9][0-9]*$
+          description: ID sản phẩm chứa biến thể.
+          example: '123'
+        productName:
+          type: string
+          example: Áo dài dáng thanh lịch
+        slug:
+          type: string
+          example: ao-dai-dang-thanh-lich
+        images:
+          type: array
+          description: Ảnh của sản phẩm; giao diện chọn ảnh phù hợp với color.id và sortOrder.
+          items:
+            $ref: '#/components/schemas/ProductImage'
+        color:
+          $ref: '#/components/schemas/CartItemColor'
+        size:
+          $ref: '#/components/schemas/CartItemSize'
         sku:
           type: string
-          example: AD10005DOS
+          example: AD10005DOM
         quantity:
           type: integer
           format: int64
           minimum: 1
-          example: 1
+          example: 2
         selected:
           type: boolean
           example: true
@@ -11543,7 +11848,24 @@ components:
           format: int64
           minimum: 0
           example: 350000
-          description: VND nguyên, không dùng số thực.
+          description: Giá bán hiện tại của một đơn vị sau giảm giá, bằng VND nguyên.
+        originalUnitPrice:
+          type: integer
+          format: int64
+          minimum: 0
+          example: 350000
+          description: Giá niêm yết của một đơn vị, bằng VND nguyên.
+        discountPercent:
+          type: integer
+          minimum: 0
+          maximum: 100
+          example: 0
+        lineTotal:
+          type: integer
+          format: int64
+          minimum: 0
+          example: 700000
+          description: Thành tiền của dòng, bằng unitPrice nhân quantity.
         availableQuantity:
           type: integer
           format: int64
@@ -11552,14 +11874,71 @@ components:
         eligible:
           type: boolean
           example: true
+        availability:
+          type: string
+          enum:
+          - AVAILABLE
+          - OUT_OF_STOCK
+          - UNAVAILABLE
+          example: AVAILABLE
+        ineligibleReason:
+          type: string
+          nullable: true
+          description: Lý do không thể thanh toán; null khi eligible là true.
+          example: null
       required:
       - id
       - variantId
+      - productId
+      - productName
+      - slug
+      - images
+      - color
+      - size
       - sku
       - quantity
       - selected
+      - originalUnitPrice
+      - discountPercent
       - unitPrice
+      - lineTotal
+      - availableQuantity
+      - availability
       - eligible
+      - ineligibleReason
+    CartItemColor:
+      type: object
+      properties:
+        id:
+          type: string
+          pattern: ^[1-9][0-9]*$
+          example: '2'
+        name:
+          type: string
+          example: Đỏ
+        hex:
+          type: string
+          nullable: true
+          pattern: '^#[0-9A-Fa-f]{6}$'
+          example: '#C62828'
+      required:
+      - id
+      - name
+      - hex
+      additionalProperties: false
+    CartItemSize:
+      type: object
+      properties:
+        code:
+          type: string
+          example: M
+        label:
+          type: string
+          example: M
+      required:
+      - code
+      - label
+      additionalProperties: false
     Cart:
       type: object
       properties:
@@ -11572,21 +11951,12 @@ components:
           type: integer
           format: int64
           minimum: 1
-          example: 3
+          example: 4
           description: Phiên bản đã đọc; backend tăng khi cập nhật thành công.
         items:
           type: array
           items:
             $ref: '#/components/schemas/CartItem'
-          example:
-          - id: '123'
-            variantId: '123'
-            sku: AD10005DOS
-            quantity: 2
-            selected: true
-            unitPrice: 350000
-            availableQuantity: 8
-            eligible: true
         subtotal:
           type: integer
           format: int64
@@ -11601,12 +11971,21 @@ components:
           type: integer
           format: int64
           minimum: 0
-          example: 30000
+          nullable: true
+          example: null
+          description: Phí vận chuyển; null khi chưa có địa chỉ và chưa tính phí.
+        shippingFeeStatus:
+          type: string
+          enum:
+          - PENDING
+          - CALCULATED
+          example: PENDING
         totalAmount:
           type: integer
           format: int64
           minimum: 0
-          example: 730000
+          example: 700000
+          description: Tổng tạm tính của các dòng đã chọn; chỉ cộng shippingFee khi trạng thái là CALCULATED.
       required:
       - id
       - version
@@ -11614,6 +11993,7 @@ components:
       - subtotal
       - discountAmount
       - shippingFee
+      - shippingFeeStatus
       - totalAmount
     CartAdd:
       type: object
@@ -11798,13 +12178,13 @@ components:
           type: integer
           format: int64
           minimum: 0
-          example: 350000
+          example: 700000
           description: VND nguyên, không dùng số thực.
         discountAmount:
           type: integer
           format: int64
           minimum: 0
-          example: 35000
+          example: 70000
         shippingFee:
           type: integer
           format: int64
@@ -11814,7 +12194,7 @@ components:
           type: integer
           format: int64
           minimum: 0
-          example: 345000
+          example: 660000
         currency:
           type: string
           enum:
@@ -12674,6 +13054,109 @@ components:
       - id
       - type
       - occurredAt
+    AdminMembershipHistory:
+      type: object
+      properties:
+        id:
+          type: string
+          pattern: ^[1-9][0-9]*$
+          description: ID bản ghi tích lũy dạng chuỗi Int32 dương.
+          example: '123'
+        accountId:
+          type: string
+          pattern: ^[1-9][0-9]*$
+          description: ID tài khoản khách hàng.
+          example: '45'
+        customerName:
+          type: string
+          example: Nguyễn An
+        email:
+          type: string
+          format: email
+          nullable: true
+          example: an@example.com
+        phone:
+          type: string
+          nullable: true
+          example: 0901234567
+        tier:
+          type: string
+          enum:
+          - UNRANKED
+          - LOYAL
+          - VIP
+          - SUPER_VIP
+          example: VIP
+        syncStatus:
+          type: string
+          enum:
+          - CONFIRMED
+          - PENDING
+          - NEEDS_VERIFICATION
+          example: CONFIRMED
+        type:
+          type: string
+          enum:
+          - ACCRUAL
+          - RETURN_ADJUSTMENT
+          - TIER_CHANGE
+          - BIRTHDAY_USAGE
+          example: ACCRUAL
+        spentDelta:
+          type: integer
+          format: int64
+          minimum: -9007199254740991
+          example: 500000
+          description: Biến động doanh số tích lũy bằng VND nguyên; âm khi điều chỉnh hoàn trả.
+        balanceSpent:
+          type: integer
+          format: int64
+          minimum: 0
+          example: 20500000
+          description: Tổng doanh số tích lũy sau biến động, bằng VND nguyên.
+        tierBefore:
+          type: string
+          enum:
+          - UNRANKED
+          - LOYAL
+          - VIP
+          - SUPER_VIP
+          nullable: true
+          example: LOYAL
+        tierAfter:
+          type: string
+          enum:
+          - UNRANKED
+          - LOYAL
+          - VIP
+          - SUPER_VIP
+          nullable: true
+          example: VIP
+        sourceInvoiceCode:
+          type: string
+          nullable: true
+          example: HD-000123
+        sourceChannel:
+          type: string
+          enum:
+          - ONLINE
+          - OFFLINE
+          nullable: true
+          example: ONLINE
+        occurredAt:
+          type: string
+          format: date-time
+          example: '2026-12-02T08:00:00Z'
+      required:
+      - id
+      - accountId
+      - customerName
+      - tier
+      - syncStatus
+      - type
+      - spentDelta
+      - balanceSpent
+      - occurredAt
     MembershipTierRule:
       type: object
       properties:
@@ -13403,6 +13886,9 @@ components:
           example: '123'
         code:
           type: string
+          minLength: 1
+          maxLength: 40
+          pattern: ^[A-Z0-9][A-Z0-9_-]*$
           example: FORHER10
         percent:
           type: number
@@ -13421,6 +13907,7 @@ components:
           type: integer
           format: int64
           minimum: 0
+          default: 0
           example: 0
         startsAt:
           type: string
@@ -13433,6 +13920,16 @@ components:
         isActive:
           type: boolean
           example: true
+        status:
+          type: string
+          enum:
+          - UPCOMING
+          - ACTIVE
+          - EXPIRED
+          - INACTIVE
+          example: ACTIVE
+          readOnly: true
+          description: Trạng thái do backend tính. INACTIVE ưu tiên khi isActive=false; còn lại dựa trên startsAt và endsAt.
         version:
           type: integer
           format: int64
@@ -13443,15 +13940,21 @@ components:
       - id
       - code
       - percent
+      - maxDiscountAmount
+      - minSubtotal
       - startsAt
       - endsAt
       - isActive
+      - status
       - version
     VoucherCreate:
       type: object
       properties:
         code:
           type: string
+          minLength: 1
+          maxLength: 40
+          pattern: ^[A-Z0-9][A-Z0-9_-]*$
           example: FORHER10
         percent:
           type: number
@@ -13470,6 +13973,7 @@ components:
           type: integer
           format: int64
           minimum: 0
+          default: 0
           example: 0
         startsAt:
           type: string
@@ -13500,6 +14004,9 @@ components:
           description: Phiên bản đã đọc; backend tăng khi cập nhật thành công.
         code:
           type: string
+          minLength: 1
+          maxLength: 40
+          pattern: ^[A-Z0-9][A-Z0-9_-]*$
           example: FORHER10
         percent:
           type: number

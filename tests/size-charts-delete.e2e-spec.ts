@@ -8,8 +8,8 @@ import { Prisma } from '@prisma/client';
 import request from 'supertest';
 import type { App } from 'supertest/types';
 
-import { AdminSizeChartsController } from '../src/modules/products/admin-size-charts.controller';
-import { SizeChartsService } from '../src/modules/products/size-charts.service';
+import { AdminSizeChartsController } from '../src/modules/products/admin/admin-size-charts.controller';
+import { SizeChartsService } from '../src/modules/products/size-charts/size-charts.service';
 
 
 

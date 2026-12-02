@@ -10,8 +10,8 @@ import { RolesGuard } from '../src/common/guards/roles.guard';
 import { TransformResponseInterceptor } from '../src/common/interceptors/transform-response.interceptor';
 import { validationExceptionFactory } from '../src/common/errors/api-error';
 import { PrismaService } from '../src/modules/prisma/prisma.service';
-import { PublicSizeChartController } from '../src/modules/products/public-size-chart.controller';
-import { PublicSizeChartService } from '../src/modules/products/public-size-chart.service';
+import { PublicSizeChartController } from '../src/modules/products/size-charts/public-size-chart.controller';
+import { PublicSizeChartService } from '../src/modules/products/size-charts/public-size-chart.service';
 
 describe('BE-02 Public Size Chart HTTP E2E', () => {
   let app: INestApplication;

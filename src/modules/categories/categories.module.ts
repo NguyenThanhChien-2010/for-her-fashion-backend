@@ -1,9 +1,9 @@
 
 import { Module } from '@nestjs/common';
 
-import { CategoriesController } from './categories.controller';
-import { AdminCategoriesController } from './admin-categories.controller';
-import { CategoriesService } from './categories.service';
+import { AdminCategoriesController } from './admin/admin-categories.controller';
+import { CategoriesService } from './catalog/categories.service';
+import { CategoriesController } from './public/categories.controller';
 
 @Module({
   controllers: [
