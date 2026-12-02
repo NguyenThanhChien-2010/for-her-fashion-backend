@@ -60,4 +60,40 @@ describe('OpenAPI contract', () => {
       'productDetails',
     );
   });
+
+  it('keeps the M01 reset-password limits aligned with runtime validation', () => {
+    const reset = contract.components.schemas.ResetPasswordRequest as {
+      properties?: Record<string, { minLength?: number; maxLength?: number }>;
+    };
+
+    expect(reset.properties?.token).toMatchObject({
+      minLength: 1,
+      maxLength: 512,
+    });
+    expect(reset.properties?.password).toMatchObject({
+      minLength: 8,
+      maxLength: 128,
+    });
+    expect(reset.properties?.passwordConfirmation).toMatchObject({
+      minLength: 8,
+      maxLength: 128,
+    });
+  });
+
+  it('documents every field returned by the shared M02 product mapper', () => {
+    expect(contract.components.schemas.Product.properties).toEqual(
+      expect.objectContaining({
+        salePrice: expect.any(Object),
+        isWishlisted: expect.any(Object),
+        images: expect.any(Object),
+        colors: expect.any(Object),
+        availability: expect.any(Object),
+      }),
+    );
+    expect(contract.components.schemas.ProductImage.properties).toEqual(
+      expect.objectContaining({
+        url: expect.objectContaining({ format: 'uri-reference' }),
+      }),
+    );
+  });
 });

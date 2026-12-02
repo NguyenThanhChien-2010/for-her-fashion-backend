@@ -967,11 +967,24 @@ paths:
                 - traceId
               example:
                 data:
-                  items: []
+                  items:
+                  - id: '123'
+                    recipient: bich.ngoc@example.com
+                    channel: EMAIL
+                    templateCode: PASSWORD_RESET
+                    templateName: Khôi phục mật khẩu
+                    templateVersion: 2
+                    subjectSnapshot: Khôi phục mật khẩu FOR HER
+                    bodySnapshot: Vui lòng sử dụng liên kết để đặt lại mật khẩu.
+                    status: FAILED
+                    createdAt: '2026-11-25T03:00:00Z'
+                    sentAt: null
+                    errorCode: MAIL_DELIVERY_FAILED
+                    errorMessage: Máy chủ email từ chối người nhận.
                   pagination:
                     page: 1
                     limit: 20
-                    total: 0
+                    total: 1
                 traceId: req-example-001
         '400':
           $ref: '#/components/responses/Error400'
@@ -1290,11 +1303,25 @@ paths:
                 - traceId
               example:
                 data:
-                  items: []
+                  items:
+                  - id: '123'
+                    paymentCode: PAY-001
+                    orderId: '456'
+                    orderCode: FH202611250001
+                    method: MOMO
+                    status: CONFIRMED
+                    amount: 850000
+                    confirmedAt: '2026-11-25T02:15:00Z'
+                    providerTransactionId: '3692581470'
+                    refundedAmount: 850000
+                    reservedRefundAmount: 0
+                    refundableAmount: 0
+                    refundRequestCount: 2
+                    version: 3
                   pagination:
                     page: 1
                     limit: 20
-                    total: 0
+                    total: 1
                 traceId: req-example-001
         '400':
           $ref: '#/components/responses/Error400'
@@ -1621,7 +1648,7 @@ paths:
                       items:
                         type: array
                         items:
-                          $ref: '#/components/schemas/Product'
+                          $ref: '#/components/schemas/ProductSearchItem'
                       pagination:
                         $ref: '#/components/schemas/Pagination'
                     required:
@@ -1635,11 +1662,31 @@ paths:
                 - traceId
               example:
                 data:
-                  items: []
+                  items:
+                  - id: '123'
+                    name: Áo dài Mộc Tâm
+                    slug: ao-dai-moc-tam
+                    price: 820000
+                    salePrice: 697000
+                    discountPercent: 15
+                    isNew: false
+                    isBestSeller: true
+                    isWishlisted: false
+                    images:
+                    - fileId: '10'
+                      colorId: '2'
+                      sortOrder: 0
+                      url: https://cdn.example.com/products/10.jpg
+                    colors:
+                    - id: '2'
+                      name: Đỏ
+                      hex: '#C62828'
+                      available: true
+                    availability: AVAILABLE
                   pagination:
                     page: 1
-                    limit: 20
-                    total: 0
+                    limit: 12
+                    total: 12
                 traceId: req-example-001
         '400':
           $ref: '#/components/responses/Error400'
@@ -1657,7 +1704,9 @@ paths:
           $ref: '#/components/responses/Error500'
         '503':
           $ref: '#/components/responses/Error503'
-      security: []
+      security:
+      - {}
+      - BearerAuth: []
       parameters:
       - name: categoryId
         in: query
@@ -1670,8 +1719,11 @@ paths:
       - name: q
         in: query
         required: false
+        description: Tìm không phân biệt hoa thường theo tên, mã và nội dung sản phẩm; tối đa 100 ký tự.
         schema:
           type: string
+          maxLength: 100
+          example: áo dài
       - name: colorIds
         in: query
         required: false
@@ -1705,7 +1757,16 @@ paths:
           type: integer
           format: int64
           minimum: 0
-          example: 1
+          example: 10000000
+      - name: minDiscountPercent
+        in: query
+        required: false
+        description: Chỉ lấy sản phẩm có phần trăm giảm giá lớn hơn hoặc bằng giá trị này.
+        schema:
+          type: integer
+          minimum: 0
+          maximum: 100
+          example: 15
       - name: inStock
         in: query
         required: false
@@ -1715,6 +1776,7 @@ paths:
       - name: sort
         in: query
         required: false
+        description: Mặc định RELEVANCE khi có q; mặc định NEWEST khi không có q.
         schema:
           type: string
           enum:
@@ -1722,7 +1784,7 @@ paths:
           - PRICE_ASC
           - PRICE_DESC
           - RELEVANCE
-          example: NEWEST
+          example: RELEVANCE
       - name: page
         in: query
         required: false
@@ -1737,14 +1799,14 @@ paths:
           type: integer
           minimum: 1
           maximum: 100
-          default: 20
+          default: 12
   /products/filters:
     get:
       tags:
       - M02
       summary: Giá trị bộ lọc thực có
       operationId: m02_get_products_filters
-      description: Giá trị bộ lọc thực có
+      description: Trả màu, size, khoảng giá và mức giảm tối đa của các sản phẩm đang hiển thị; có thể giới hạn theo danh mục.
       x-module: M02
       x-sequence-diagrams:
       - SD-04
@@ -1775,8 +1837,23 @@ paths:
                 - traceId
               example:
                 data:
-                  colors: []
-                  sizes: []
+                  colors:
+                  - id: '2'
+                    name: Đỏ
+                    hex: '#C62828'
+                  - id: '3'
+                    name: Đen
+                    hex: '#212121'
+                  sizes:
+                  - code: S
+                    label: S
+                  - code: M
+                    label: M
+                  - code: L
+                    label: L
+                  minPrice: 0
+                  maxPrice: 10000000
+                  maxDiscountPercent: 100
                 traceId: req-example-001
         '400':
           $ref: '#/components/responses/Error400'
@@ -1847,7 +1924,25 @@ paths:
                   baseCode: AD10005
                   categoryId: '123'
                   price: 350000
+                  salePrice: 297500
+                  discountPercent: 15
+                  isNew: true
+                  isBestSeller: false
+                  isWishlisted: false
                   status: ACTIVE
+                  imageFileIds:
+                  - '10'
+                  images:
+                  - fileId: '10'
+                    colorId: '2'
+                    sortOrder: 0
+                    url: /uploads/product-10.jpg
+                  colors:
+                  - id: '2'
+                    name: Đỏ
+                    hex: '#C62828'
+                    available: true
+                  availability: AVAILABLE
                   version: 3
                 traceId: req-example-001
         '400':
@@ -1866,7 +1961,9 @@ paths:
           $ref: '#/components/responses/Error500'
         '503':
           $ref: '#/components/responses/Error503'
-      security: []
+      security:
+      - {}
+      - BearerAuth: []
       parameters:
       - name: productId
         in: path
@@ -4991,19 +5088,46 @@ paths:
               example:
                 data:
                   id: '123'
-                  code: FH202611170001
-                  status: AWAITING_CONFIRMATION
-                  paymentStatus: UNPAID
-                  paymentMethod: COD
+                  code: FH202611250001
+                  customerId: '45'
+                  customerName: Nguyễn An
+                  createdAt: '2026-11-25T02:30:00Z'
+                  status: SHIPPING
+                  deliveryStatus: IN_TRANSIT
+                  paymentStatus: PAID
+                  paymentMethod: MOMO
                   items:
                   - id: '123'
                     variantId: '123'
-                    sku: AD10005DOS
+                    sku: AD10005DOM
+                    productName: Áo dài Mộc Tâm
+                    colorName: Đỏ
+                    sizeCode: M
+                    image:
+                      fileId: '101'
+                      url: https://cdn.example.com/products/101.jpg
                     quantity: 1
-                    unitPrice: 350000
-                    discountAmount: 35000
-                    netAmount: 315000
-                  totalAmount: 345000
+                    unitPrice: 820000
+                    discountAmount: 0
+                    netAmount: 820000
+                    returnableQuantity: 1
+                  address:
+                    recipientName: Nguyễn An
+                    phone: '0123456789'
+                    addressLine: 12 Nguyễn Trãi, Phường Bến Thành, TP.HCM
+                  shipping:
+                    carrierName: Giao hàng tiết kiệm
+                    trackingCode: GHN202611260128
+                    status: IN_TRANSIT
+                    estimatedDeliveryFrom: '2026-11-27'
+                    estimatedDeliveryTo: '2026-11-28'
+                  subtotal: 820000
+                  discountAmount: 0
+                  shippingFee: 30000
+                  totalAmount: 850000
+                  paymentExpiresAt: null
+                  kiotOrderCode: HD202611250001
+                  syncStatus: CONFIRMED
                   version: 3
                 traceId: req-example-001
         '400':
@@ -5080,11 +5204,35 @@ paths:
                 - traceId
               example:
                 data:
-                  items: []
+                  items:
+                  - id: '1'
+                    orderId: '123'
+                    status: AWAITING_CONFIRMATION
+                    reason: Đơn hàng đã được tiếp nhận.
+                    source: WEBSITE
+                    occurredAt: '2026-11-25T02:30:00Z'
+                  - id: '2'
+                    orderId: '123'
+                    status: CONFIRMED
+                    reason: Đơn hàng đã được xác nhận.
+                    source: WEBSITE
+                    occurredAt: '2026-11-25T03:15:00Z'
+                  - id: '3'
+                    orderId: '123'
+                    status: PREPARING
+                    reason: Đơn hàng đang được chuẩn bị.
+                    source: KIOTVIET
+                    occurredAt: '2026-11-26T03:00:00Z'
+                  - id: '4'
+                    orderId: '123'
+                    status: SHIPPING
+                    reason: Đơn hàng đang được giao đến bạn.
+                    source: KIOTVIET
+                    occurredAt: '2026-11-26T07:20:00Z'
                   pagination:
                     page: 1
                     limit: 20
-                    total: 0
+                    total: 4
                 traceId: req-example-001
         '400':
           $ref: '#/components/responses/Error400'
@@ -5132,9 +5280,9 @@ paths:
     get:
       tags:
       - M06
-      summary: Theo dõi đơn quản trị
+      summary: Danh sách đơn hàng quản trị
       operationId: m06_get_admin_orders
-      description: Theo dõi đơn quản trị
+      description: Tìm kiếm, lọc và phân trang đơn hàng cho màn hình quản trị. Mặc định sắp xếp đơn mới nhất trước.
       x-module: M06
       x-sequence-diagrams:
       - SD-11
@@ -5162,7 +5310,7 @@ paths:
                       items:
                         type: array
                         items:
-                          $ref: '#/components/schemas/Order'
+                          $ref: '#/components/schemas/AdminOrderListItem'
                       pagination:
                         $ref: '#/components/schemas/Pagination'
                     required:
@@ -5176,11 +5324,23 @@ paths:
                 - traceId
               example:
                 data:
-                  items: []
+                  items:
+                  - id: '123'
+                    code: FH202611270005
+                    customerId: '45'
+                    customerName: Nguyễn Đức Phát
+                    createdAt: '2026-11-27T02:00:00Z'
+                    totalAmount: 850000
+                    paymentMethod: MOMO
+                    paymentStatus: UNPAID
+                    status: AWAITING_PAYMENT
+                    syncStatus: PENDING
+                    kiotOrderCode: null
+                    version: 3
                   pagination:
                     page: 1
                     limit: 20
-                    total: 0
+                    total: 5
                 traceId: req-example-001
         '400':
           $ref: '#/components/responses/Error400'
@@ -5201,9 +5361,19 @@ paths:
         '503':
           $ref: '#/components/responses/Error503'
       parameters:
+      - name: q
+        in: query
+        required: false
+        description: Tìm kiếm theo mã đơn hoặc tên khách hàng.
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 255
+          example: Nguyễn Đức Phát
       - name: status
         in: query
         required: false
+        description: Lọc theo trạng thái đơn hàng. Bỏ trống để lấy tất cả.
         schema:
           type: string
           enum:
@@ -5216,6 +5386,54 @@ paths:
           - CANCELLED
           - DELIVERY_UNSUCCESSFUL
           example: AWAITING_CONFIRMATION
+      - name: paymentMethod
+        in: query
+        required: false
+        description: Lọc theo phương thức thanh toán. Bỏ trống để lấy tất cả.
+        schema:
+          type: string
+          enum:
+          - COD
+          - MOMO
+          example: MOMO
+      - name: syncStatus
+        in: query
+        required: false
+        description: Lọc trạng thái đồng bộ KiotViet. Bỏ trống để lấy tất cả.
+        schema:
+          type: string
+          enum:
+          - PENDING
+          - CONFIRMED
+          - NEEDS_RECONCILIATION
+          example: CONFIRMED
+      - name: createdFrom
+        in: query
+        required: false
+        description: Ngày đặt hàng bắt đầu, bao gồm ngày này theo múi giờ Asia/Ho_Chi_Minh.
+        schema:
+          type: string
+          format: date
+          example: '2026-11-25'
+      - name: createdTo
+        in: query
+        required: false
+        description: Ngày đặt hàng kết thúc, bao gồm ngày này theo múi giờ Asia/Ho_Chi_Minh.
+        schema:
+          type: string
+          format: date
+          example: '2026-11-27'
+      - name: sort
+        in: query
+        required: false
+        description: Sắp xếp theo ngày đặt hàng.
+        schema:
+          type: string
+          enum:
+          - NEWEST
+          - OLDEST
+          default: NEWEST
+          example: NEWEST
       - name: page
         in: query
         required: false
@@ -6239,6 +6457,14 @@ paths:
         '503':
           $ref: '#/components/responses/Error503'
       parameters:
+      - name: q
+        in: query
+        required: false
+        description: Tìm kiếm chính xác hoặc một phần theo mã giao dịch hay mã đơn hàng.
+        schema:
+          type: string
+          maxLength: 100
+          example: PAY-001
       - name: method
         in: query
         required: false
@@ -6248,6 +6474,42 @@ paths:
           - COD
           - MOMO
           example: COD
+      - name: status
+        in: query
+        required: false
+        description: Lọc theo trạng thái thu tiền.
+        schema:
+          type: string
+          enum:
+          - UNCONFIRMED
+          - CONFIRMED
+          - NEEDS_RECONCILIATION
+          example: CONFIRMED
+      - name: fromDate
+        in: query
+        required: false
+        description: Ngày bắt đầu theo múi giờ hệ thống, tính từ 00:00:00.
+        schema:
+          type: string
+          format: date
+          example: '2026-11-01'
+      - name: toDate
+        in: query
+        required: false
+        description: Ngày kết thúc theo múi giờ hệ thống, tính đến hết ngày.
+        schema:
+          type: string
+          format: date
+          example: '2026-11-30'
+      - name: sort
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - NEWEST
+          - OLDEST
+          default: NEWEST
       - name: page
         in: query
         required: false
@@ -6292,7 +6554,7 @@ paths:
                 type: object
                 properties:
                   data:
-                    $ref: '#/components/schemas/Payment'
+                    $ref: '#/components/schemas/PaymentDetail'
                   traceId:
                     type: string
                     example: req-example-001
@@ -6302,14 +6564,30 @@ paths:
               example:
                 data:
                   id: '123'
-                  orderId: '123'
-                  method: COD
-                  status: UNCONFIRMED
-                  amount: 345000
-                  refundedAmount: 0
+                  paymentCode: PAY-001
+                  orderId: '456'
+                  orderCode: FH202611250001
+                  method: MOMO
+                  status: CONFIRMED
+                  amount: 850000
+                  confirmedAt: '2026-11-25T02:15:00Z'
+                  providerTransactionId: '3692581470'
+                  refundedAmount: 200000
                   reservedRefundAmount: 0
-                  refundableAmount: 345000
+                  refundableAmount: 650000
+                  refundRequestCount: 2
                   version: 3
+                  refundRequests:
+                  - id: '901'
+                    refundCode: HT-002
+                    amount: 100000
+                    status: PROCESSING
+                    createdAt: '2026-11-27T03:00:00Z'
+                  - id: '900'
+                    refundCode: HT-001
+                    amount: 200000
+                    status: SUCCEEDED
+                    createdAt: '2026-11-26T02:00:00Z'
                 traceId: req-example-001
         '400':
           $ref: '#/components/responses/Error400'
@@ -6532,7 +6810,7 @@ paths:
                 type: object
                 properties:
                   data:
-                    $ref: '#/components/schemas/Refund'
+                    $ref: '#/components/schemas/RefundDetail'
                   traceId:
                     type: string
                     example: req-example-001
@@ -6542,12 +6820,53 @@ paths:
               example:
                 data:
                   id: '123'
+                  refundCode: REF-001
                   paymentId: '123'
-                  basisType: CANCELLATION
-                  basisId: '123'
-                  amount: 315000
+                  basisType: RETURN
+                  basisId: '456'
+                  amount: 820000
                   status: PENDING_APPROVAL
+                  refundOrderId: null
+                  requestId: null
+                  approvedBy: null
                   version: 3
+                  orderId: '789'
+                  orderCode: FH202611250001
+                  customer:
+                    id: '45'
+                    fullName: Nguyễn Thị Bích Ngọc
+                  requestedAt: '2026-11-27T03:00:00Z'
+                  payment:
+                    id: '123'
+                    paymentCode: PAY-001
+                    method: MOMO
+                    status: CONFIRMED
+                    providerTransactionId: '3692581470'
+                    amount: 850000
+                    refundedAmount: 0
+                    reservedRefundAmount: 0
+                    refundableAmount: 850000
+                  basis:
+                    type: RETURN
+                    id: '456'
+                    code: DT202611250001
+                    intakeResult: RECEIVED_ACCEPTED
+                    reason: Hoàn tiền cho phần hàng trả được chấp nhận.
+                    acceptedItems:
+                    - productId: '200'
+                      productName: Áo dài Mộc Tâm
+                      variantId: '201'
+                      sku: AD10005DOM
+                      colorName: Đỏ
+                      sizeCode: M
+                      quantity: 1
+                  providerResult:
+                    submissionStatus: NOT_SENT
+                    providerRefundId: null
+                    resultCode: null
+                    message: null
+                    lastCheckedAt: null
+                    completedAt: null
                 traceId: req-example-001
         '400':
           $ref: '#/components/responses/Error400'
@@ -6576,6 +6895,112 @@ paths:
           pattern: ^[1-9][0-9]*$
           description: ID nội bộ dạng chuỗi để không mất chính xác số nguyên lớn.
           example: '123'
+  /admin/refunds/{refundId}/history:
+    get:
+      tags:
+      - M07
+      summary: Lịch sử xử lý yêu cầu hoàn
+      operationId: m07_get_admin_refunds_refundId_history
+      description: Trả các lần tạo, duyệt, từ chối, gửi cổng thanh toán, tra cứu và hoàn tất theo thứ tự mới nhất trước.
+      x-module: M07
+      x-sequence-diagrams:
+      - SD-16
+      x-use-cases:
+      - UC-A13
+      x-roles:
+      - ADMIN
+      - STAFF
+      responses:
+        '200':
+          description: Xử lý thành công.
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Mã truy vết.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/RefundHistoryItem'
+                      pagination:
+                        $ref: '#/components/schemas/Pagination'
+                    required:
+                    - items
+                    - pagination
+                  traceId:
+                    type: string
+                    example: req-example-001
+                required:
+                - data
+                - traceId
+              example:
+                data:
+                  items:
+                  - id: '1001'
+                    action: APPROVED
+                    fromStatus: PENDING_APPROVAL
+                    toStatus: PROCESSING
+                    reason: Đã kiểm tra căn cứ và số tiền hoàn.
+                    providerResultCode: null
+                    createdAt: '2026-11-27T03:15:00Z'
+                    createdBy:
+                      id: '10'
+                      fullName: Nguyễn Văn Admin
+                  pagination:
+                    page: 1
+                    limit: 20
+                    total: 1
+                traceId: req-example-001
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          $ref: '#/components/responses/Error503'
+      parameters:
+      - name: refundId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[1-9][0-9]*$
+          description: ID nội bộ dạng chuỗi để không mất chính xác số nguyên lớn.
+          example: '123'
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
   /admin/refunds/{refundId}/approve:
     post:
       tags:
@@ -6820,10 +7245,9 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/VersionAction'
+              $ref: '#/components/schemas/RefundCheckRequest'
             example:
               version: 3
-              reason: Lý do xử lý đã được xác minh
   /admin/refunds/{refundId}/retry:
     post:
       tags:
@@ -6996,6 +7420,112 @@ paths:
               - '123'
               reason: Lý do xử lý đã được xác minh
   /admin/payments/{paymentId}/reconciliations:
+    get:
+      tags:
+      - M07
+      summary: Lịch sử đối soát giao dịch
+      operationId: m07_get_admin_payments_paymentId_reconciliations
+      description: Trả lịch sử ghi nhận kết quả đối soát, mới nhất trước mặc định.
+      x-module: M07
+      x-sequence-diagrams:
+      - SD-16
+      x-use-cases:
+      - UC-A13
+      x-roles:
+      - ADMIN
+      - STAFF
+      responses:
+        '200':
+          description: Xử lý thành công.
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Mã truy vết.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/PaymentReconciliationRecord'
+                      pagination:
+                        $ref: '#/components/schemas/Pagination'
+                    required:
+                    - items
+                    - pagination
+                  traceId:
+                    type: string
+                    example: req-example-001
+                required:
+                - data
+                - traceId
+              example:
+                data:
+                  items:
+                  - id: '700'
+                    resolution: RESOLVED
+                    note: Đã kiểm tra và xác nhận giao dịch với MoMo.
+                    evidenceFiles:
+                    - fileId: '123'
+                      fileName: doi-soat-momo.png
+                      url: https://cdn.example.com/private/evidence/123
+                    createdAt: '2026-11-27T03:00:00Z'
+                    createdBy:
+                      id: '10'
+                      fullName: Nguyễn Văn Admin
+                  pagination:
+                    page: 1
+                    limit: 20
+                    total: 1
+                traceId: req-example-001
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          $ref: '#/components/responses/Error503'
+      parameters:
+      - name: paymentId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[1-9][0-9]*$
+          description: ID nội bộ dạng chuỗi để không mất chính xác số nguyên lớn.
+          example: '123'
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
     post:
       tags:
       - M07
@@ -7024,7 +7554,7 @@ paths:
                 type: object
                 properties:
                   data:
-                    $ref: '#/components/schemas/Payment'
+                    $ref: '#/components/schemas/PaymentDetail'
                   traceId:
                     type: string
                     example: req-example-001
@@ -7034,14 +7564,20 @@ paths:
               example:
                 data:
                   id: '123'
-                  orderId: '123'
-                  method: COD
-                  status: UNCONFIRMED
-                  amount: 345000
+                  paymentCode: PAY-001
+                  orderId: '456'
+                  orderCode: FH202611250001
+                  method: MOMO
+                  status: CONFIRMED
+                  amount: 850000
+                  confirmedAt: '2026-11-25T02:15:00Z'
+                  providerTransactionId: '3692581470'
                   refundedAmount: 0
                   reservedRefundAmount: 0
-                  refundableAmount: 345000
-                  version: 3
+                  refundableAmount: 850000
+                  refundRequestCount: 0
+                  version: 4
+                  refundRequests: []
                 traceId: req-example-001
         '400':
           $ref: '#/components/responses/Error400'
@@ -7087,17 +7623,19 @@ paths:
       - Shared
       summary: Tải một tệp để liên kết nghiệp vụ
       operationId: shared_post_uploads
-      description: Hạ tầng tệp dùng chung, không bổ sung module nghiệp vụ. Review/return JPG/PNG, tối đa 5 MB/tệp;
-        số ảnh tối đa 5 kiểm tra tại nghiệp vụ. Sản phẩm/chứng từ theo cấu hình và quyền. Kiểm tra nội dung thật,
+      description: Hạ tầng tệp dùng chung, không bổ sung module nghiệp vụ. Review/return/ảnh tham khảo đặt may dùng JPG/PNG, tối đa 5 MB/tệp;
+        số ảnh tối đa được kiểm tra tại từng nghiệp vụ. Sản phẩm/chứng từ theo cấu hình và quyền. Kiểm tra nội dung thật,
         sở hữu tệp và không công khai dữ liệu riêng tư.
       x-module: Shared
       x-sequence-diagrams:
       - SD-12
+      - SD-13
       - SD-15
       - SD-16
       - SD-20
       x-use-cases:
       - UC-14
+      - UC-15
       - UC-18
       - UC-A13
       - UC-A09
@@ -7166,6 +7704,7 @@ paths:
                   - RETURN
                   - PRODUCT
                   - REFUND_EVIDENCE
+                  - TAILORING_REFERENCE
                   example: REVIEW
                 file:
                   type: string
@@ -7385,8 +7924,22 @@ paths:
                 data:
                   id: '123'
                   productId: '123'
+                  customerId: '45'
+                  customerName: Nguyễn Thị Bích Ngọc
+                  orderId: '100'
+                  orderCode: FH202611250001
+                  orderStatus: DELIVERED
+                  orderItemId: '123'
+                  variantId: '20'
+                  productName: Áo dài Mộc Tâm
+                  sku: AD10005DOM
+                  colorName: Đỏ
+                  sizeCode: M
                   rating: 5
                   comment: Sản phẩm phù hợp mô tả.
+                  images: []
+                  createdAt: '2026-11-25T02:15:00Z'
+                  moderationReason: null
                   status: PENDING
                   version: 3
                 traceId: req-example-001
@@ -7548,8 +8101,22 @@ paths:
                 data:
                   id: '123'
                   productId: '123'
+                  customerId: '45'
+                  customerName: Nguyễn Thị Bích Ngọc
+                  orderId: '100'
+                  orderCode: FH202611250001
+                  orderStatus: DELIVERED
+                  orderItemId: '123'
+                  variantId: '20'
+                  productName: Áo dài Mộc Tâm
+                  sku: AD10005DOM
+                  colorName: Đỏ
+                  sizeCode: M
                   rating: 5
                   comment: Sản phẩm phù hợp mô tả.
+                  images: []
+                  createdAt: '2026-11-25T02:15:00Z'
+                  moderationReason: null
                   status: PENDING
                   version: 3
                 traceId: req-example-001
@@ -7585,7 +8152,7 @@ paths:
       - M10
       summary: Xóa đánh giá theo quyền Admin
       operationId: m10_delete_admin_reviews_reviewId
-      description: Xóa đánh giá theo quyền Admin
+      description: Chỉ ADMIN được xóa đánh giá; bắt buộc ghi lý do và version để chống thao tác trên dữ liệu đã thay đổi.
       x-module: M10
       x-sequence-diagrams:
       - SD-12
@@ -7623,7 +8190,15 @@ paths:
           pattern: ^[1-9][0-9]*$
           description: ID nội bộ dạng chuỗi để không mất chính xác số nguyên lớn.
           example: '123'
-      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewDelete'
+            example:
+              version: 3
+              reason: Đánh giá vi phạm chính sách nội dung.
   /admin/reviews/{reviewId}/moderation:
     post:
       tags:
@@ -7664,9 +8239,23 @@ paths:
                 data:
                   id: '123'
                   productId: '123'
+                  customerId: '45'
+                  customerName: Nguyễn Thị Bích Ngọc
+                  orderId: '100'
+                  orderCode: FH202611250001
+                  orderStatus: DELIVERED
+                  orderItemId: '123'
+                  variantId: '20'
+                  productName: Áo dài Mộc Tâm
+                  sku: AD10005DOM
+                  colorName: Đỏ
+                  sizeCode: M
                   rating: 5
                   comment: Sản phẩm phù hợp mô tả.
-                  status: PENDING
+                  images: []
+                  createdAt: '2026-11-25T02:15:00Z'
+                  moderationReason: Nội dung phù hợp, đánh giá từ đơn đã giao.
+                  status: APPROVED
                   version: 3
                 traceId: req-example-001
         '400':
@@ -7706,6 +8295,7 @@ paths:
             example:
               version: 3
               action: APPROVE
+              reason: Nội dung phù hợp, đánh giá từ đơn đã giao.
   /me/tailoring-requests:
     post:
       tags:
@@ -7746,7 +8336,32 @@ paths:
                   id: '123'
                   code: TM202611170001
                   accountId: '123'
+                  fullName: Nguyễn An
+                  phone: '0901234567'
+                  email: khach@example.com
+                  garmentType: Áo dài
+                  quantity: 1
+                  measurements:
+                    bustCm: 84
+                    waistCm: 66
+                    hipCm: 90
+                    heightCm: 160
+                    weightKg: 50
+                  referenceImages:
+                  - fileId: '101'
+                    mimeType: image/jpeg
+                    url: https://cdn.example.com/private/tailoring/101
+                  - fileId: '102'
+                    mimeType: image/png
+                    url: https://cdn.example.com/private/tailoring/102
+                  note: Kiểu dáng thanh lịch, chất liệu lụa.
                   status: NEW
+                  consultationContent: null
+                  quoteResult: null
+                  createdAt: '2026-11-25T02:15:00Z'
+                  kiotOrderCode: null
+                  kiotLinkStatus: NOT_LINKED
+                  kiotLinkedAt: null
                   version: 3
                 traceId: req-example-001
         '400':
@@ -7777,9 +8392,20 @@ paths:
               $ref: '#/components/schemas/TailoringCreate'
             example:
               fullName: Nguyễn An
-              phone: 0901234567
-              garmentType: Đồng phục áo dài
-              quantity: 10
+              phone: '0901234567'
+              email: khach@example.com
+              garmentType: Áo dài
+              quantity: 1
+              referenceImageFileIds:
+              - '101'
+              - '102'
+              measurements:
+                bustCm: 84
+                waistCm: 66
+                hipCm: 90
+                heightCm: 160
+                weightKg: 50
+              note: Kiểu dáng thanh lịch, chất liệu lụa.
     get:
       tags:
       - M12
@@ -7906,7 +8532,29 @@ paths:
                   id: '123'
                   code: TM202611170001
                   accountId: '123'
+                  fullName: Nguyễn An
+                  phone: '0901234567'
+                  email: khach@example.com
+                  garmentType: Áo dài
+                  quantity: 1
+                  measurements:
+                    bustCm: 84
+                    waistCm: 66
+                    hipCm: 90
+                    heightCm: 160
+                    weightKg: 50
+                  referenceImages:
+                  - fileId: '101'
+                    mimeType: image/jpeg
+                    url: https://cdn.example.com/private/tailoring/101
+                  note: Kiểu dáng thanh lịch, chất liệu lụa.
                   status: NEW
+                  consultationContent: null
+                  quoteResult: null
+                  createdAt: '2026-11-25T02:15:00Z'
+                  kiotOrderCode: null
+                  kiotLinkStatus: NOT_LINKED
+                  kiotLinkedAt: null
                   version: 3
                 traceId: req-example-001
         '400':
@@ -8028,9 +8676,9 @@ paths:
     get:
       tags:
       - M12
-      summary: Chi tiết tư vấn và lịch sử
+      summary: Chi tiết tư vấn đặt may
       operationId: m12_get_admin_tailoring_requests_requestId
-      description: Chi tiết tư vấn và lịch sử
+      description: Trả thông tin khách hàng, nhu cầu đặt may, kết quả tư vấn và trạng thái liên kết đơn KiotViet.
       x-module: M12
       x-sequence-diagrams:
       - SD-13
@@ -8065,7 +8713,29 @@ paths:
                   id: '123'
                   code: TM202611170001
                   accountId: '123'
-                  status: NEW
+                  fullName: Nguyễn Thành Chiến
+                  phone: '0901234567'
+                  email: chientn2636@gmail.com
+                  garmentType: Áo dài
+                  quantity: 10
+                  measurements:
+                    bustCm: 84
+                    waistCm: 66
+                    hipCm: 90
+                    heightCm: 160
+                    weightKg: 50
+                  referenceImages:
+                  - fileId: '101'
+                    mimeType: image/jpeg
+                    url: https://cdn.example.com/private/tailoring/101
+                  note: null
+                  status: CONTACTED
+                  consultationContent: Đã liên hệ khách, chờ xác nhận mẫu.
+                  quoteResult: null
+                  createdAt: '2026-11-25T02:15:00Z'
+                  kiotOrderCode: null
+                  kiotLinkStatus: NOT_LINKED
+                  kiotLinkedAt: null
                   version: 3
                 traceId: req-example-001
         '400':
@@ -8098,9 +8768,9 @@ paths:
     patch:
       tags:
       - M12
-      summary: Ghi kết quả liên hệ/báo giá/hủy
+      summary: Cập nhật kết quả tư vấn đặt may
       operationId: m12_patch_admin_tailoring_requests_requestId
-      description: Chỉ ghi lịch sử báo giá qua kênh liên hệ; không báo giá/thanh toán đặt may trực tuyến.
+      description: Ghi nội dung trao đổi, kết quả báo giá và trạng thái tư vấn. Có thể bỏ status để giữ nguyên trạng thái hiện tại. COMPLETED chỉ được thiết lập sau khi liên kết đơn KiotViet đã xác minh.
       x-module: M12
       x-sequence-diagrams:
       - SD-13
@@ -8135,7 +8805,9 @@ paths:
                   id: '123'
                   code: TM202611170001
                   accountId: '123'
-                  status: NEW
+                  status: CONTACTED
+                  consultationContent: Đã liên hệ khách, chờ xác nhận mẫu.
+                  quoteResult: Giá dự kiến 2.500.000đ.
                   version: 3
                 traceId: req-example-001
         '400':
@@ -8174,7 +8846,110 @@ paths:
             example:
               version: 3
               status: CONTACTED
-              note: Lý do xử lý đã được xác minh
+              consultationContent: Đã liên hệ khách, chờ xác nhận mẫu.
+              quoteResult: Giá dự kiến 2.500.000đ.
+  /admin/tailoring-requests/{requestId}/history:
+    get:
+      tags:
+      - M12
+      summary: Lịch sử xử lý tư vấn đặt may
+      operationId: m12_get_admin_tailoring_requests_requestId_history
+      description: Trả lịch sử tiếp nhận, trao đổi, báo giá, liên kết đơn KiotViet và hủy yêu cầu theo thứ tự mới nhất trước.
+      x-module: M12
+      x-sequence-diagrams:
+      - SD-13
+      x-use-cases:
+      - UC-A04
+      x-roles:
+      - ADMIN
+      - STAFF
+      responses:
+        '200':
+          description: Lấy lịch sử xử lý thành công.
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Mã truy vết.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/TailoringHistoryItem'
+                      pagination:
+                        $ref: '#/components/schemas/Pagination'
+                    required:
+                    - items
+                    - pagination
+                  traceId:
+                    type: string
+                    example: req-example-001
+                required:
+                - data
+                - traceId
+              example:
+                data:
+                  items:
+                  - id: '1'
+                    requestId: '123'
+                    action: REQUEST_CREATED
+                    status: NEW
+                    description: Khách hàng gửi yêu cầu đặt may.
+                    consultationContent: null
+                    quoteResult: null
+                    actorId: null
+                    actorName: Khách hàng
+                    occurredAt: '2026-11-25T02:15:00Z'
+                  pagination:
+                    page: 1
+                    limit: 20
+                    total: 1
+                traceId: req-example-001
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          $ref: '#/components/responses/Error503'
+      parameters:
+      - name: requestId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[1-9][0-9]*$
+          description: ID nội bộ dạng chuỗi để không mất chính xác số nguyên lớn.
+          example: '123'
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
   /admin/tailoring-requests/{requestId}/kiot-order-links:
     post:
       tags:
@@ -8297,9 +9072,21 @@ paths:
                   id: '123'
                   code: DT202611170001
                   orderId: '123'
+                  orderCode: FH202611250001
+                  customerId: '45'
+                  customerName: Nguyễn Thành Chiến
+                  createdAt: '2026-11-25T02:15:00Z'
+                  orderStatus: DELIVERED
+                  customerPhone: 0901234567
                   type: REFUND
                   status: REQUESTED
                   items: []
+                  reason: Đường may bị lỗi ở tay áo.
+                  evidenceImages: []
+                  paymentId: '789'
+                  paymentMethod: MOMO
+                  paymentStatus: PAID
+                  refund: null
                   isClosed: false
                   version: 3
                 traceId: req-example-001
@@ -8462,9 +9249,21 @@ paths:
                   id: '123'
                   code: DT202611170001
                   orderId: '123'
+                  orderCode: FH202611250001
+                  customerId: '45'
+                  customerName: Nguyễn Thành Chiến
+                  createdAt: '2026-11-25T02:15:00Z'
+                  orderStatus: DELIVERED
+                  customerPhone: 0901234567
                   type: REFUND
                   status: REQUESTED
                   items: []
+                  reason: Đường may bị lỗi ở tay áo.
+                  evidenceImages: []
+                  paymentId: '789'
+                  paymentMethod: MOMO
+                  paymentStatus: PAID
+                  refund: null
                   isClosed: false
                   version: 3
                 traceId: req-example-001
@@ -8595,9 +9394,9 @@ paths:
     get:
       tags:
       - M11
-      summary: Danh sách đổi trả
+      summary: Danh sách yêu cầu đổi trả
       operationId: m11_get_admin_returns
-      description: Danh sách đổi trả
+      description: Tìm kiếm, lọc và phân trang yêu cầu đổi trả cho màn hình quản trị. Mặc định sắp xếp yêu cầu mới nhất trước.
       x-module: M11
       x-sequence-diagrams:
       - SD-15
@@ -8625,7 +9424,7 @@ paths:
                       items:
                         type: array
                         items:
-                          $ref: '#/components/schemas/Return'
+                          $ref: '#/components/schemas/AdminReturnListItem'
                       pagination:
                         $ref: '#/components/schemas/Pagination'
                     required:
@@ -8639,11 +9438,22 @@ paths:
                 - traceId
               example:
                 data:
-                  items: []
+                  items:
+                  - id: '123'
+                    code: DT202611250001
+                    orderId: '456'
+                    orderCode: FH202611250001
+                    customerId: '45'
+                    customerName: Nguyễn Thành Chiến
+                    createdAt: '2026-11-25T02:15:00Z'
+                    type: REFUND
+                    status: REQUESTED
+                    isClosed: false
+                    version: 3
                   pagination:
                     page: 1
                     limit: 20
-                    total: 0
+                    total: 4
                 traceId: req-example-001
         '400':
           $ref: '#/components/responses/Error400'
@@ -8664,6 +9474,64 @@ paths:
         '503':
           $ref: '#/components/responses/Error503'
       parameters:
+      - name: q
+        in: query
+        required: false
+        description: Tìm kiếm theo mã yêu cầu, mã đơn hàng hoặc tên khách hàng.
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 255
+          example: DT202611250001
+      - name: status
+        in: query
+        required: false
+        description: Lọc theo trạng thái xử lý. Bỏ trống để lấy tất cả.
+        schema:
+          type: string
+          enum:
+          - REQUESTED
+          - APPROVED
+          - REJECTED
+          - RECEIVED
+          example: REQUESTED
+      - name: type
+        in: query
+        required: false
+        description: Lọc theo hình thức đổi hoặc trả hàng. Bỏ trống để lấy tất cả.
+        schema:
+          type: string
+          enum:
+          - REFUND
+          - EXCHANGE
+          example: REFUND
+      - name: createdFrom
+        in: query
+        required: false
+        description: Ngày gửi yêu cầu bắt đầu, bao gồm ngày này theo múi giờ Asia/Ho_Chi_Minh.
+        schema:
+          type: string
+          format: date
+          example: '2026-11-22'
+      - name: createdTo
+        in: query
+        required: false
+        description: Ngày gửi yêu cầu kết thúc, bao gồm ngày này theo múi giờ Asia/Ho_Chi_Minh.
+        schema:
+          type: string
+          format: date
+          example: '2026-11-25'
+      - name: sort
+        in: query
+        required: false
+        description: Sắp xếp theo ngày gửi yêu cầu.
+        schema:
+          type: string
+          enum:
+          - NEWEST
+          - OLDEST
+          default: NEWEST
+          example: NEWEST
       - name: page
         in: query
         required: false
@@ -8720,9 +9588,21 @@ paths:
                   id: '123'
                   code: DT202611170001
                   orderId: '123'
+                  orderCode: FH202611250001
+                  customerId: '45'
+                  customerName: Nguyễn Thành Chiến
+                  createdAt: '2026-11-25T02:15:00Z'
+                  orderStatus: DELIVERED
+                  customerPhone: 0901234567
                   type: REFUND
                   status: REQUESTED
                   items: []
+                  reason: Đường may bị lỗi ở tay áo.
+                  evidenceImages: []
+                  paymentId: '789'
+                  paymentMethod: MOMO
+                  paymentStatus: PAID
+                  refund: null
                   isClosed: false
                   version: 3
                 traceId: req-example-001
@@ -8753,6 +9633,106 @@ paths:
           pattern: ^[1-9][0-9]*$
           description: ID nội bộ dạng chuỗi để không mất chính xác số nguyên lớn.
           example: '123'
+  /admin/returns/{returnId}/history:
+    get:
+      tags:
+      - M11
+      summary: Lịch sử xử lý yêu cầu đổi trả
+      operationId: m11_get_admin_returns_returnId_history
+      description: Trả lịch sử tiếp nhận, duyệt, từ chối, kiểm nhận, hoàn tiền và liên kết đơn đổi theo thứ tự mới nhất trước.
+      x-module: M11
+      x-sequence-diagrams:
+      - SD-15
+      x-use-cases:
+      - UC-A16
+      x-roles:
+      - ADMIN
+      - STAFF
+      responses:
+        '200':
+          description: Lấy lịch sử xử lý thành công.
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Mã truy vết.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/ReturnHistoryItem'
+                      pagination:
+                        $ref: '#/components/schemas/Pagination'
+                    required:
+                    - items
+                    - pagination
+                  traceId:
+                    type: string
+                    example: req-example-001
+                required:
+                - data
+                - traceId
+              example:
+                data:
+                  items:
+                  - id: '1'
+                    returnId: '123'
+                    action: REQUEST_CREATED
+                    status: REQUESTED
+                    description: Khách hàng gửi yêu cầu trả 1 sản phẩm.
+                    actorId: '45'
+                    actorName: Nguyễn Thành Chiến
+                    occurredAt: '2026-11-25T02:15:00Z'
+                  pagination:
+                    page: 1
+                    limit: 20
+                    total: 1
+                traceId: req-example-001
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          $ref: '#/components/responses/Error503'
+      parameters:
+      - name: returnId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[1-9][0-9]*$
+          description: ID nội bộ dạng chuỗi để không mất chính xác số nguyên lớn.
+          example: '123'
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
   /admin/returns/{returnId}/approve:
     post:
       tags:
@@ -8794,9 +9774,21 @@ paths:
                   id: '123'
                   code: DT202611170001
                   orderId: '123'
+                  orderCode: FH202611250001
+                  customerId: '45'
+                  customerName: Nguyễn Thành Chiến
+                  createdAt: '2026-11-25T02:15:00Z'
+                  orderStatus: DELIVERED
+                  customerPhone: 0901234567
                   type: REFUND
                   status: APPROVED
                   items: []
+                  reason: Đường may bị lỗi ở tay áo.
+                  evidenceImages: []
+                  paymentId: '789'
+                  paymentMethod: MOMO
+                  paymentStatus: PAID
+                  refund: null
                   isClosed: false
                   version: 3
                 traceId: req-example-001
@@ -8880,9 +9872,21 @@ paths:
                   id: '123'
                   code: DT202611170001
                   orderId: '123'
+                  orderCode: FH202611250001
+                  customerId: '45'
+                  customerName: Nguyễn Thành Chiến
+                  createdAt: '2026-11-25T02:15:00Z'
+                  orderStatus: DELIVERED
+                  customerPhone: 0901234567
                   type: REFUND
                   status: REJECTED
                   items: []
+                  reason: Đường may bị lỗi ở tay áo.
+                  evidenceImages: []
+                  paymentId: '789'
+                  paymentMethod: MOMO
+                  paymentStatus: PAID
+                  refund: null
                   isClosed: false
                   version: 3
                 traceId: req-example-001
@@ -8965,9 +9969,21 @@ paths:
                   id: '123'
                   code: DT202611170001
                   orderId: '123'
+                  orderCode: FH202611250001
+                  customerId: '45'
+                  customerName: Nguyễn Thành Chiến
+                  createdAt: '2026-11-25T02:15:00Z'
+                  orderStatus: DELIVERED
+                  customerPhone: 0901234567
                   type: REFUND
                   status: RECEIVED
                   items: []
+                  reason: Đường may bị lỗi ở tay áo.
+                  evidenceImages: []
+                  paymentId: '789'
+                  paymentMethod: MOMO
+                  paymentStatus: PAID
+                  refund: null
                   isClosed: false
                   version: 3
                 traceId: req-example-001
@@ -9053,9 +10069,21 @@ paths:
                   id: '123'
                   code: DT202611170001
                   orderId: '123'
+                  orderCode: FH202611250001
+                  customerId: '45'
+                  customerName: Nguyễn Thành Chiến
+                  createdAt: '2026-11-25T02:15:00Z'
+                  orderStatus: DELIVERED
+                  customerPhone: 0901234567
                   type: REFUND
                   status: REQUESTED
                   items: []
+                  reason: Đường may bị lỗi ở tay áo.
+                  evidenceImages: []
+                  paymentId: '789'
+                  paymentMethod: MOMO
+                  paymentStatus: PAID
+                  refund: null
                   isClosed: false
                   version: 3
                 traceId: req-example-001
@@ -9837,6 +10865,21 @@ paths:
         '503':
           $ref: '#/components/responses/Error503'
       parameters:
+      - name: q
+        in: query
+        required: false
+        description: Tìm kiếm không phân biệt hoa thường theo email người nhận, tiêu đề hoặc nội dung đã gửi.
+        schema:
+          type: string
+          maxLength: 100
+          example: bich.ngoc@example.com
+      - name: templateCode
+        in: query
+        required: false
+        description: Lọc theo loại thông báo/mã mẫu.
+        schema:
+          type: string
+          example: ORDER_CONFIRMED
       - name: status
         in: query
         required: false
@@ -9847,6 +10890,31 @@ paths:
           - SUCCEEDED
           - FAILED
           example: PENDING
+      - name: fromDate
+        in: query
+        required: false
+        description: Ngày bắt đầu theo múi giờ hệ thống, tính từ 00:00:00.
+        schema:
+          type: string
+          format: date
+          example: '2026-11-01'
+      - name: toDate
+        in: query
+        required: false
+        description: Ngày kết thúc theo múi giờ hệ thống, tính đến hết ngày.
+        schema:
+          type: string
+          format: date
+          example: '2026-11-30'
+      - name: sort
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - NEWEST
+          - OLDEST
+          default: NEWEST
       - name: page
         in: query
         required: false
@@ -9904,9 +10972,15 @@ paths:
                   recipient: khach@example.com
                   channel: EMAIL
                   templateCode: ORDER_CONFIRMED
-                  templateVersion: 1
-                  status: PENDING
+                  templateName: Xác nhận đơn hàng
+                  templateVersion: 3
+                  subjectSnapshot: Xác nhận đơn hàng FH202611250001
+                  bodySnapshot: Xin chào Nguyễn Thị Bích Ngọc, đơn hàng FH202611250001 của bạn đã được tiếp nhận.
+                  status: SUCCEEDED
                   createdAt: '2026-11-17T07:00:00Z'
+                  sentAt: '2026-11-17T07:00:02Z'
+                  errorCode: null
+                  errorMessage: null
                 traceId: req-example-001
         '400':
           $ref: '#/components/responses/Error400'
@@ -10063,9 +11137,14 @@ paths:
                 data:
                   id: '123'
                   code: ORDER_CONFIRMED
+                  name: Xác nhận đơn hàng
                   subject: Thông tin đơn {{orderCode}}
                   body: Xin chào {{customerName}}, đơn {{orderCode}} đã được xác nhận.
-                  allowedVariables: []
+                  allowedVariables:
+                  - key: customerName
+                    label: Tên khách hàng
+                  - key: orderCode
+                    label: Mã đơn hàng
                   version: 3
                 traceId: req-example-001
         '400':
@@ -10134,10 +11213,15 @@ paths:
                 data:
                   id: '123'
                   code: ORDER_CONFIRMED
+                  name: Xác nhận đơn hàng
                   subject: Thông tin đơn {{orderCode}}
                   body: Xin chào {{customerName}}, đơn {{orderCode}} đã được xác nhận.
-                  allowedVariables: []
-                  version: 3
+                  allowedVariables:
+                  - key: customerName
+                    label: Tên khách hàng
+                  - key: orderCode
+                    label: Mã đơn hàng
+                  version: 4
                 traceId: req-example-001
         '400':
           $ref: '#/components/responses/Error400'
@@ -10176,6 +11260,190 @@ paths:
               version: 3
               subject: Thông tin đơn {{orderCode}}
               body: Xin chào {{customerName}}.
+  /admin/notification-templates/{templateId}/versions:
+    get:
+      tags:
+      - M13
+      summary: Lịch sử phiên bản mẫu thông báo
+      operationId: m13_get_admin_notification_templates_templateId_versions
+      description: Trả các phiên bản đã lưu của một mẫu, mới nhất trước mặc định.
+      x-module: M13
+      x-sequence-diagrams:
+      - SD-22
+      x-use-cases:
+      - UC-A11
+      x-roles:
+      - ADMIN
+      - STAFF
+      responses:
+        '200':
+          description: Xử lý thành công.
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Mã truy vết.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/NotificationTemplateVersion'
+                      pagination:
+                        $ref: '#/components/schemas/Pagination'
+                    required:
+                    - items
+                    - pagination
+                  traceId:
+                    type: string
+                    example: req-example-001
+                required:
+                - data
+                - traceId
+              example:
+                data:
+                  items:
+                  - version: 3
+                    subject: Xác nhận đơn hàng {{orderCode}}
+                    body: Xin chào {{customerName}}, đơn hàng {{orderCode}} của bạn đã được tiếp nhận.
+                    createdAt: '2026-11-25T02:00:00Z'
+                    createdBy:
+                      id: '10'
+                      fullName: Nguyễn Văn Admin
+                  pagination:
+                    page: 1
+                    limit: 20
+                    total: 3
+                traceId: req-example-001
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          $ref: '#/components/responses/Error503'
+      parameters:
+      - name: templateId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[1-9][0-9]*$
+          description: ID nội bộ dạng chuỗi để không mất chính xác số nguyên lớn.
+          example: '123'
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+  /admin/notification-templates/{templateId}/versions/{version}:
+    get:
+      tags:
+      - M13
+      summary: Chi tiết một phiên bản mẫu thông báo
+      operationId: m13_get_admin_notification_templates_templateId_versions_version
+      description: Trả snapshot bất biến của một phiên bản mẫu đã lưu.
+      x-module: M13
+      x-sequence-diagrams:
+      - SD-22
+      x-use-cases:
+      - UC-A11
+      x-roles:
+      - ADMIN
+      - STAFF
+      responses:
+        '200':
+          description: Xử lý thành công.
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Mã truy vết.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/NotificationTemplateVersion'
+                  traceId:
+                    type: string
+                    example: req-example-001
+                required:
+                - data
+                - traceId
+              example:
+                data:
+                  version: 3
+                  subject: Xác nhận đơn hàng {{orderCode}}
+                  body: Xin chào {{customerName}}, đơn hàng {{orderCode}} của bạn đã được tiếp nhận.
+                  createdAt: '2026-11-25T02:00:00Z'
+                  createdBy:
+                    id: '10'
+                    fullName: Nguyễn Văn Admin
+                traceId: req-example-001
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          $ref: '#/components/responses/Error503'
+      parameters:
+      - name: templateId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[1-9][0-9]*$
+          description: ID nội bộ dạng chuỗi để không mất chính xác số nguyên lớn.
+          example: '123'
+      - name: version
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+          minimum: 1
+          example: 3
   /admin/notification-templates/{templateId}/preview:
     post:
       tags:
@@ -10293,15 +11561,16 @@ paths:
               example:
                 data:
                   from: '2026-11-17'
-                  to: '2026-11-17'
+                  to: '2026-11-25'
                   timezone: Asia/Ho_Chi_Minh
-                  deliveredNetRevenue: 350000
-                  returnedNetRevenue: 0
-                  netRevenue: 350000
-                  deliveredOrderCount: 1
-                  deliveredQuantity: 1
-                  returnedQuantity: 0
-                  generatedAt: '2026-11-17T07:00:00Z'
+                  groupBy: DAY
+                  deliveredRevenue: 10000000
+                  returnedRevenue: 1800000
+                  netRevenue: 8200000
+                  deliveredOrderCount: 24
+                  deliveredQuantity: 24
+                  returnedQuantity: 5
+                  generatedAt: '2026-11-25T10:00:00Z'
                   dataStatus: CONFIRMED
                 traceId: req-example-001
         '400':
@@ -10339,14 +11608,126 @@ paths:
           format: date
           example: '2026-11-17'
         description: Ngày cuối kỳ, gồm cả ngày này; backend đổi thành [đầu from, đầu ngày sau to) theo Asia/Ho_Chi_Minh.
+      - name: groupBy
+        in: query
+        required: false
+        description: Kiểu nhóm dữ liệu đi kèm kỳ báo cáo.
+        schema:
+          type: string
+          enum:
+          - DAY
+          - MONTH
+          default: DAY
+  /admin/reports/revenue-breakdown:
+    get:
+      tags:
+      - M14
+      summary: Chi tiết doanh thu theo ngày hoặc tháng
+      operationId: m14_get_admin_reports_revenue_breakdown
+      description: Phục vụ đồng thời biểu đồ và bảng chi tiết; ghi nhận theo thời điểm giao thành công và nhận hàng hoàn, không gồm phí vận chuyển.
+      x-module: M14
+      x-sequence-diagrams:
+      - SD-24
+      x-use-cases:
+      - UC-A15
+      x-roles:
+      - ADMIN
+      responses:
+        '200':
+          description: Xử lý thành công.
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+              description: Mã truy vết.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/RevenueBreakdown'
+                  traceId:
+                    type: string
+                    example: req-example-001
+                required:
+                - data
+                - traceId
+              example:
+                data:
+                  from: '2026-11-17'
+                  to: '2026-11-25'
+                  timezone: Asia/Ho_Chi_Minh
+                  groupBy: DAY
+                  items:
+                  - period: '2026-11-17'
+                    periodStart: '2026-11-17'
+                    periodEnd: '2026-11-17'
+                    deliveredOrderCount: 2
+                    deliveredRevenue: 800000
+                    returnedRevenue: 0
+                    netRevenue: 800000
+                  - period: '2026-11-18'
+                    periodStart: '2026-11-18'
+                    periodEnd: '2026-11-18'
+                    deliveredOrderCount: 3
+                    deliveredRevenue: 1100000
+                    returnedRevenue: 200000
+                    netRevenue: 900000
+                  generatedAt: '2026-11-25T10:00:00Z'
+                  dataStatus: CONFIRMED
+                traceId: req-example-001
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          $ref: '#/components/responses/Error503'
+      parameters:
+      - name: from
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date
+          example: '2026-11-17'
+        description: Ngày đầu kỳ, gồm cả ngày này.
+      - name: to
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date
+          example: '2026-11-25'
+        description: Ngày cuối kỳ, gồm cả ngày này; backend xử lý theo Asia/Ho_Chi_Minh.
+      - name: groupBy
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - DAY
+          - MONTH
+          default: DAY
   /admin/reports/top-products:
     get:
       tags:
       - M14
       summary: Top 5 lượng bán ròng dương
       operationId: m14_get_admin_reports_top_products
-      description: Top 5 theo lượng giao trừ nhận hoàn trong kỳ, chỉ số dương, đồng hạng theo ID sản phẩm. Kết quả
-        tối đa 5 dù limit lớn hơn.
+      description: Top 5 theo lượng giao trừ nhận hoàn trong kỳ, chỉ số dương; bằng nhau thì xếp ổn định theo ID sản phẩm.
       x-module: M14
       x-sequence-diagrams:
       - SD-24
@@ -10372,13 +11753,11 @@ paths:
                     properties:
                       items:
                         type: array
+                        maxItems: 5
                         items:
                           $ref: '#/components/schemas/TopProduct'
-                      pagination:
-                        $ref: '#/components/schemas/Pagination'
                     required:
                     - items
-                    - pagination
                   traceId:
                     type: string
                     example: req-example-001
@@ -10387,11 +11766,19 @@ paths:
                 - traceId
               example:
                 data:
-                  items: []
-                  pagination:
-                    page: 1
-                    limit: 20
-                    total: 0
+                  items:
+                  - rank: 1
+                    productId: '123'
+                    name: Áo dài Mộc Tâm
+                    deliveredQuantity: 5
+                    returnedQuantity: 1
+                    netQuantity: 4
+                  - rank: 2
+                    productId: '124'
+                    name: Áo kiểu cổ đức
+                    deliveredQuantity: 3
+                    returnedQuantity: 0
+                    netQuantity: 3
                 traceId: req-example-001
         '400':
           $ref: '#/components/responses/Error400'
@@ -10428,21 +11815,6 @@ paths:
           format: date
           example: '2026-11-17'
         description: Ngày cuối kỳ, gồm cả ngày này; backend đổi thành [đầu from, đầu ngày sau to) theo Asia/Ho_Chi_Minh.
-      - name: page
-        in: query
-        required: false
-        schema:
-          type: integer
-          minimum: 1
-          default: 1
-      - name: limit
-        in: query
-        required: false
-        schema:
-          type: integer
-          minimum: 1
-          maximum: 100
-          default: 20
 components:
   securitySchemes:
     BearerAuth:
@@ -10483,7 +11855,7 @@ components:
         phone:
           type: string
           pattern: ^\+?[0-9]{9,15}$
-          example: 0901234567
+          example: '0901234567'
         addressLine:
           type: string
           minLength: 1
@@ -10626,6 +11998,7 @@ components:
         email:
           type: string
           format: email
+          nullable: true
           example: khach@example.com
         phone:
           type: string
@@ -10685,16 +12058,21 @@ components:
         token:
           type: string
           minLength: 1
+          maxLength: 512
           writeOnly: true
           example: one-time-token-example
         password:
           type: string
-          minLength: 1
+          minLength: 8
+          maxLength: 128
+          description: Phải có chữ hoa, chữ thường, chữ số và ít nhất một ký tự đặc biệt trong @$!%*?&.
           writeOnly: true
           example: MatKhauMoi!2026
         passwordConfirmation:
           type: string
-          minLength: 1
+          minLength: 8
+          maxLength: 128
+          description: Phải trùng khớp chính xác với password.
           writeOnly: true
           example: MatKhauMoi!2026
       required:
@@ -11227,6 +12605,12 @@ components:
           minimum: 1
           example: 350000
           description: VND nguyên, không dùng số thực.
+        salePrice:
+          type: integer
+          format: int64
+          minimum: 0
+          example: 297500
+          description: Giá bán hiện tại do backend tính sau giảm giá.
         discountPercent:
           type: integer
           minimum: 0
@@ -11244,6 +12628,10 @@ components:
           default: false
           example: true
           description: Nhãn Best Seller do nhân viên gắn thủ công.
+        isWishlisted:
+          type: boolean
+          example: false
+          description: Trạng thái yêu thích theo access token hợp lệ; false khi gọi ẩn danh hoặc từ API quản trị.
         description:
           type: string
           example: Mô tả sản phẩm
@@ -11272,6 +12660,18 @@ components:
           description: Ảnh theo thứ tự hiển thị, có kèm màu để giao diện chọn ảnh theo màu.
           items:
             $ref: '#/components/schemas/ProductImage'
+        colors:
+          type: array
+          description: Các màu có biến thể đang hoạt động và trạng thái còn hàng của từng màu.
+          items:
+            $ref: '#/components/schemas/ProductSearchColor'
+        availability:
+          type: string
+          enum:
+          - AVAILABLE
+          - OUT_OF_STOCK
+          - UNAVAILABLE
+          example: AVAILABLE
         variants:
           type: array
           items:
@@ -11289,10 +12689,16 @@ components:
       - baseCode
       - categoryId
       - price
+      - salePrice
       - discountPercent
       - isNew
       - isBestSeller
+      - isWishlisted
       - status
+      - imageFileIds
+      - images
+      - colors
+      - availability
       - version
     RecentlyViewedRecordRequest:
       type: object
@@ -11509,11 +12915,111 @@ components:
           type: integer
           minimum: 0
           example: 0
+        url:
+          type: string
+          format: uri-reference
+          description: URL hoặc đường dẫn tương đối của ảnh đã được phép hiển thị; không phải khóa lưu trữ nội bộ.
+          example: /uploads/product-10.jpg
       required:
       - fileId
       - colorId
       - sortOrder
+      - url
       additionalProperties: false
+    ProductSearchColor:
+      type: object
+      properties:
+        id:
+          type: string
+          pattern: ^[1-9][0-9]*$
+          example: '2'
+        name:
+          type: string
+          example: Đỏ
+        hex:
+          type: string
+          nullable: true
+          pattern: '^#[0-9A-Fa-f]{6}$'
+          example: '#C62828'
+        available:
+          type: boolean
+          description: Có ít nhất một biến thể của màu này đang bán, tồn đã xác nhận và còn hàng.
+          example: true
+      required:
+      - id
+      - name
+      - hex
+      - available
+      additionalProperties: false
+    ProductSearchItem:
+      type: object
+      properties:
+        id:
+          type: string
+          pattern: ^[1-9][0-9]*$
+          example: '123'
+        name:
+          type: string
+          example: Áo dài Mộc Tâm
+        slug:
+          type: string
+          example: ao-dai-moc-tam
+        price:
+          type: integer
+          format: int64
+          minimum: 1
+          example: 820000
+          description: Giá niêm yết bằng VND nguyên.
+        salePrice:
+          type: integer
+          format: int64
+          minimum: 0
+          example: 697000
+          description: Giá bán hiện tại do backend tính sau giảm giá.
+        discountPercent:
+          type: integer
+          minimum: 0
+          maximum: 100
+          example: 15
+        isNew:
+          type: boolean
+          example: false
+        isBestSeller:
+          type: boolean
+          example: true
+        isWishlisted:
+          type: boolean
+          description: Trạng thái yêu thích theo access token hợp lệ; false khi gọi ẩn danh.
+          example: false
+        images:
+          type: array
+          description: Ảnh theo thứ tự hiển thị; giao diện dùng phần tử đầu tiên làm ảnh chính.
+          items:
+            $ref: '#/components/schemas/ProductImage'
+        colors:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProductSearchColor'
+        availability:
+          type: string
+          enum:
+          - AVAILABLE
+          - OUT_OF_STOCK
+          - UNAVAILABLE
+          example: AVAILABLE
+      required:
+      - id
+      - name
+      - slug
+      - price
+      - salePrice
+      - discountPercent
+      - isNew
+      - isBestSeller
+      - isWishlisted
+      - images
+      - colors
+      - availability
     VariantCreate:
       type: object
       properties:
@@ -12262,6 +13768,20 @@ components:
       additionalProperties: false
       description: M06 tính lại từ backend. Tổng thay đổi trả 409 để khách xác nhận lại; quote không giữ tồn hoặc
         lượt.
+    OrderItemImage:
+      type: object
+      properties:
+        fileId:
+          type: string
+          pattern: ^[1-9][0-9]*$
+          example: '101'
+        url:
+          type: string
+          format: uri
+          example: https://cdn.example.com/products/101.jpg
+      required:
+      - fileId
+      - url
     OrderItem:
       type: object
       properties:
@@ -12281,6 +13801,14 @@ components:
         productName:
           type: string
           example: Áo dài Mộc Tâm
+        colorName:
+          type: string
+          example: Đỏ
+        sizeCode:
+          type: string
+          example: M
+        image:
+          $ref: '#/components/schemas/OrderItemImage'
         quantity:
           type: integer
           format: int64
@@ -12311,10 +13839,139 @@ components:
       - id
       - variantId
       - sku
+      - productName
+      - colorName
+      - sizeCode
+      - image
       - quantity
       - unitPrice
       - discountAmount
       - netAmount
+    AdminOrderListItem:
+      type: object
+      description: Dữ liệu gọn cho một dòng trong danh sách quản lý đơn hàng.
+      properties:
+        id:
+          type: string
+          pattern: ^[1-9][0-9]*$
+          description: ID nội bộ của đơn hàng.
+          example: '123'
+        code:
+          type: string
+          example: FH202611270005
+        customerId:
+          type: string
+          pattern: ^[1-9][0-9]*$
+          nullable: true
+          description: ID tài khoản khách hàng; null nếu đơn không gắn tài khoản.
+          example: '45'
+        customerName:
+          type: string
+          example: Nguyễn Đức Phát
+        createdAt:
+          type: string
+          format: date-time
+          description: Thời điểm đặt hàng; frontend hiển thị theo múi giờ người dùng.
+          example: '2026-11-27T02:00:00Z'
+        totalAmount:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Tổng tiền đơn hàng bằng VND nguyên.
+          example: 850000
+        paymentMethod:
+          type: string
+          enum:
+          - COD
+          - MOMO
+          example: MOMO
+        paymentStatus:
+          type: string
+          enum:
+          - UNPAID
+          - PAID
+          - NEEDS_RECONCILIATION
+          example: UNPAID
+        status:
+          type: string
+          enum:
+          - AWAITING_PAYMENT
+          - AWAITING_CONFIRMATION
+          - CONFIRMED
+          - PREPARING
+          - SHIPPING
+          - DELIVERED
+          - CANCELLED
+          - DELIVERY_UNSUCCESSFUL
+          example: AWAITING_PAYMENT
+        syncStatus:
+          type: string
+          enum:
+          - PENDING
+          - CONFIRMED
+          - NEEDS_RECONCILIATION
+          description: Trạng thái đồng bộ đơn hàng với KiotViet.
+          example: PENDING
+        kiotOrderCode:
+          type: string
+          nullable: true
+          description: Mã đơn hàng phía KiotViet khi đã đồng bộ.
+          example: null
+        version:
+          type: integer
+          format: int64
+          minimum: 1
+          example: 3
+      required:
+      - id
+      - code
+      - customerId
+      - customerName
+      - createdAt
+      - totalAmount
+      - paymentMethod
+      - paymentStatus
+      - status
+      - syncStatus
+      - kiotOrderCode
+      - version
+    OrderShipping:
+      type: object
+      properties:
+        carrierName:
+          type: string
+          nullable: true
+          example: Giao hàng tiết kiệm
+        trackingCode:
+          type: string
+          nullable: true
+          example: GHN202611260128
+        status:
+          type: string
+          enum:
+          - NOT_SHIPPED
+          - IN_TRANSIT
+          - FAILED
+          - RETURNING
+          - DELIVERED
+          - RETURNED
+          example: IN_TRANSIT
+        estimatedDeliveryFrom:
+          type: string
+          format: date
+          nullable: true
+          example: '2026-11-27'
+        estimatedDeliveryTo:
+          type: string
+          format: date
+          nullable: true
+          example: '2026-11-28'
+      required:
+      - carrierName
+      - trackingCode
+      - status
+      - estimatedDeliveryFrom
+      - estimatedDeliveryTo
     Order:
       type: object
       properties:
@@ -12330,6 +13987,19 @@ components:
         code:
           type: string
           example: FH202611170001
+        customerId:
+          type: string
+          pattern: ^[1-9][0-9]*$
+          nullable: true
+          description: ID tài khoản khách hàng; null nếu đơn không gắn tài khoản.
+          example: '45'
+        customerName:
+          type: string
+          example: Nguyễn Đức Phát
+        createdAt:
+          type: string
+          format: date-time
+          example: '2026-11-27T02:00:00Z'
         status:
           type: string
           enum:
@@ -12372,6 +14042,8 @@ components:
           minItems: 1
         address:
           $ref: '#/components/schemas/Address'
+        shipping:
+          $ref: '#/components/schemas/OrderShipping'
         subtotal:
           type: integer
           format: int64
@@ -12418,11 +14090,23 @@ components:
       required:
       - id
       - code
+      - customerId
+      - customerName
+      - createdAt
       - status
+      - deliveryStatus
       - paymentStatus
       - paymentMethod
       - items
+      - address
+      - shipping
+      - subtotal
+      - discountAmount
+      - shippingFee
       - totalAmount
+      - paymentExpiresAt
+      - kiotOrderCode
+      - syncStatus
       - version
     OrderHistory:
       type: object
@@ -12525,11 +14209,17 @@ components:
           pattern: ^[1-9][0-9]*$
           description: ID nội bộ dạng chuỗi để không mất chính xác số nguyên lớn.
           example: '123'
+        paymentCode:
+          type: string
+          example: PAY-001
         orderId:
           type: string
           pattern: ^[1-9][0-9]*$
           description: ID nội bộ dạng chuỗi để không mất chính xác số nguyên lớn.
           example: '123'
+        orderCode:
+          type: string
+          example: FH202611250001
         method:
           type: string
           enum:
@@ -12574,6 +14264,11 @@ components:
           minimum: 0
           example: 345000
           description: VND nguyên, không dùng số thực.
+        refundRequestCount:
+          type: integer
+          format: int32
+          minimum: 0
+          example: 2
         version:
           type: integer
           format: int64
@@ -12582,14 +14277,67 @@ components:
           description: Phiên bản đã đọc; backend tăng khi cập nhật thành công.
       required:
       - id
+      - paymentCode
       - orderId
+      - orderCode
       - method
       - status
       - amount
+      - confirmedAt
+      - providerTransactionId
       - refundedAmount
       - reservedRefundAmount
       - refundableAmount
+      - refundRequestCount
       - version
+    PaymentRefundSummary:
+      type: object
+      properties:
+        id:
+          type: string
+          pattern: ^[1-9][0-9]*$
+          example: '901'
+        refundCode:
+          type: string
+          example: HT-002
+        amount:
+          type: integer
+          format: int64
+          minimum: 0
+          example: 100000
+          description: VND nguyên, không dùng số thực.
+        status:
+          type: string
+          enum:
+          - PENDING_APPROVAL
+          - REJECTED
+          - PROCESSING
+          - SUCCEEDED
+          - FAILED
+          - NEEDS_RECONCILIATION
+          example: PROCESSING
+        createdAt:
+          type: string
+          format: date-time
+          example: '2026-11-27T03:00:00Z'
+      required:
+      - id
+      - refundCode
+      - amount
+      - status
+      - createdAt
+    PaymentDetail:
+      allOf:
+      - $ref: '#/components/schemas/Payment'
+      - type: object
+        properties:
+          refundRequests:
+            type: array
+            description: Các yêu cầu hoàn liên quan, mới nhất trước.
+            items:
+              $ref: '#/components/schemas/PaymentRefundSummary'
+        required:
+        - refundRequests
     MoMoIpn:
       type: object
       properties:
@@ -12679,6 +14427,28 @@ components:
       - rating
       - comment
       additionalProperties: false
+    ReviewImage:
+      type: object
+      properties:
+        fileId:
+          type: string
+          pattern: ^[1-9][0-9]*$
+          example: '10'
+        url:
+          type: string
+          format: uri
+          description: URL có thời hạn hoặc URL được cấp quyền để quản trị viên xem ảnh.
+          example: https://cdn.example.com/reviews/image-10.jpg
+        mimeType:
+          type: string
+          enum:
+          - image/jpeg
+          - image/png
+          example: image/jpeg
+      required:
+      - fileId
+      - url
+      - mimeType
     Review:
       type: object
       properties:
@@ -12692,11 +14462,53 @@ components:
           pattern: ^[1-9][0-9]*$
           description: ID nội bộ dạng chuỗi để không mất chính xác số nguyên lớn.
           example: '123'
+        customerId:
+          type: string
+          pattern: ^[1-9][0-9]*$
+          example: '45'
+        customerName:
+          type: string
+          example: Nguyễn Thị Bích Ngọc
+        orderId:
+          type: string
+          pattern: ^[1-9][0-9]*$
+          example: '100'
+        orderCode:
+          type: string
+          example: FH202611250001
+        orderStatus:
+          type: string
+          enum:
+          - AWAITING_PAYMENT
+          - AWAITING_CONFIRMATION
+          - CONFIRMED
+          - PREPARING
+          - SHIPPING
+          - DELIVERED
+          - CANCELLED
+          - DELIVERY_UNSUCCESSFUL
+          example: DELIVERED
         orderItemId:
           type: string
           pattern: ^[1-9][0-9]*$
           description: ID nội bộ dạng chuỗi để không mất chính xác số nguyên lớn.
           example: '123'
+        variantId:
+          type: string
+          pattern: ^[1-9][0-9]*$
+          example: '20'
+        productName:
+          type: string
+          example: Áo dài Mộc Tâm
+        sku:
+          type: string
+          example: AD10005DOM
+        colorName:
+          type: string
+          example: Đỏ
+        sizeCode:
+          type: string
+          example: M
         rating:
           type: integer
           minimum: 1
@@ -12713,6 +14525,11 @@ components:
             description: ID nội bộ dạng chuỗi để không mất chính xác số nguyên lớn.
             example: '123'
           maxItems: 5
+        images:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReviewImage'
+          maxItems: 5
         status:
           type: string
           enum:
@@ -12720,6 +14537,17 @@ components:
           - APPROVED
           - HIDDEN
           example: PENDING
+        createdAt:
+          type: string
+          format: date-time
+          description: Thời điểm khách hàng gửi đánh giá.
+          example: '2026-11-25T02:15:00Z'
+        moderationReason:
+          type: string
+          nullable: true
+          maxLength: 2000
+          description: Lý do của lần kiểm duyệt gần nhất; null khi chưa kiểm duyệt.
+          example: Nội dung phù hợp, đánh giá từ đơn đã giao.
         version:
           type: integer
           format: int64
@@ -12729,9 +14557,23 @@ components:
       required:
       - id
       - productId
+      - customerId
+      - customerName
+      - orderId
+      - orderCode
+      - orderStatus
+      - orderItemId
+      - variantId
+      - productName
+      - sku
+      - colorName
+      - sizeCode
       - rating
       - comment
+      - images
       - status
+      - createdAt
+      - moderationReason
       - version
     ReviewStats:
       type: object
@@ -12807,7 +14649,88 @@ components:
       required:
       - version
       - action
+      - reason
       additionalProperties: false
+    ReviewDelete:
+      type: object
+      properties:
+        version:
+          type: integer
+          format: int64
+          minimum: 1
+          example: 3
+          description: Phiên bản đã đọc; backend dùng để chống xóa trên dữ liệu đã thay đổi.
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 2000
+          example: Đánh giá vi phạm chính sách nội dung.
+      required:
+      - version
+      - reason
+      additionalProperties: false
+    TailoringMeasurements:
+      type: object
+      properties:
+        bustCm:
+          type: number
+          format: float
+          exclusiveMinimum: true
+          minimum: 0
+          nullable: true
+          example: 84
+        waistCm:
+          type: number
+          format: float
+          exclusiveMinimum: true
+          minimum: 0
+          nullable: true
+          example: 66
+        hipCm:
+          type: number
+          format: float
+          exclusiveMinimum: true
+          minimum: 0
+          nullable: true
+          example: 90
+        heightCm:
+          type: number
+          format: float
+          exclusiveMinimum: true
+          minimum: 0
+          example: 160
+        weightKg:
+          type: number
+          format: float
+          exclusiveMinimum: true
+          minimum: 0
+          example: 50
+      required:
+      - heightCm
+      - weightKg
+      additionalProperties: false
+    TailoringReferenceImage:
+      type: object
+      properties:
+        fileId:
+          type: string
+          pattern: ^[1-9][0-9]*$
+          example: '101'
+        mimeType:
+          type: string
+          enum:
+          - image/jpeg
+          - image/png
+          example: image/jpeg
+        url:
+          type: string
+          format: uri
+          description: URL có thời hạn, chỉ cấp cho chủ yêu cầu hoặc nhân viên có quyền.
+          example: https://cdn.example.com/private/tailoring/101
+      required:
+      - fileId
+      - mimeType
+      - url
     TailoringCreate:
       type: object
       properties:
@@ -12818,7 +14741,7 @@ components:
         phone:
           type: string
           pattern: ^\+?[0-9]{9,15}$
-          example: 0901234567
+          example: '0901234567'
         garmentType:
           type: string
           minLength: 1
@@ -12832,20 +14755,29 @@ components:
           type: string
           format: email
           example: khach@example.com
+        referenceImageFileIds:
+          type: array
+          description: ID ảnh đã tải qua POST /uploads với purpose TAILORING_REFERENCE; backend kiểm tra quyền sở hữu và trạng thái tệp.
+          maxItems: 3
+          uniqueItems: true
+          items:
+            type: string
+            pattern: ^[1-9][0-9]*$
+            example: '101'
         measurements:
-          type: object
-          additionalProperties:
-            type: number
-            minimum: 0
-            exclusiveMinimum: true
+          $ref: '#/components/schemas/TailoringMeasurements'
         note:
           type: string
+          nullable: true
+          maxLength: 2000
           example: Nhân viên vui lòng liên hệ tư vấn.
       required:
       - fullName
       - phone
+      - email
       - garmentType
       - quantity
+      - measurements
       additionalProperties: false
     Tailoring:
       type: object
@@ -12870,7 +14802,7 @@ components:
         phone:
           type: string
           pattern: ^\+?[0-9]{9,15}$
-          example: 0901234567
+          example: '0901234567'
         garmentType:
           type: string
           minLength: 1
@@ -12885,13 +14817,16 @@ components:
           format: email
           example: khach@example.com
         measurements:
-          type: object
-          additionalProperties:
-            type: number
-            minimum: 0
-            exclusiveMinimum: true
+          $ref: '#/components/schemas/TailoringMeasurements'
+        referenceImages:
+          type: array
+          maxItems: 3
+          items:
+            $ref: '#/components/schemas/TailoringReferenceImage'
         note:
           type: string
+          nullable: true
+          maxLength: 2000
           example: Nhân viên vui lòng liên hệ tư vấn.
         status:
           type: string
@@ -12902,10 +14837,42 @@ components:
           - COMPLETED
           - CANCELLED
           example: NEW
+        consultationContent:
+          type: string
+          nullable: true
+          maxLength: 2000
+          description: Nội dung trao đổi gần nhất với khách hàng.
+          example: Đã liên hệ khách, chờ xác nhận mẫu.
+        quoteResult:
+          type: string
+          nullable: true
+          maxLength: 2000
+          description: Kết quả báo giá gần nhất đã trao đổi với khách hàng.
+          example: Giá dự kiến 2.500.000đ.
+        createdAt:
+          type: string
+          format: date-time
+          description: Thời điểm khách hàng gửi yêu cầu.
+          example: '2026-11-25T02:15:00Z'
         kiotOrderCode:
           type: string
           nullable: true
           example: DH-example
+        kiotLinkStatus:
+          type: string
+          enum:
+          - NOT_LINKED
+          - PENDING
+          - LINKED
+          - FAILED
+          description: Trạng thái xác minh và liên kết đơn KiotViet.
+          example: NOT_LINKED
+        kiotLinkedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: Thời điểm liên kết đơn KiotViet thành công.
+          example: null
         version:
           type: integer
           format: int64
@@ -12916,7 +14883,21 @@ components:
       - id
       - code
       - accountId
+      - fullName
+      - phone
+      - email
+      - garmentType
+      - quantity
+      - measurements
+      - referenceImages
+      - note
       - status
+      - consultationContent
+      - quoteResult
+      - createdAt
+      - kiotOrderCode
+      - kiotLinkStatus
+      - kiotLinkedAt
       - version
     TailoringUpdate:
       type: object
@@ -12930,21 +14911,94 @@ components:
         status:
           type: string
           enum:
+          - NEW
           - CONTACTED
           - QUOTED
           - CANCELLED
           example: CONTACTED
-        note:
+          description: Bỏ trường này để giữ nguyên trạng thái hiện tại.
+        consultationContent:
           type: string
           minLength: 1
           maxLength: 2000
-          example: Lý do xử lý đã được xác minh
+          example: Đã liên hệ khách, chờ xác nhận mẫu.
+        quoteResult:
+          type: string
+          nullable: true
+          maxLength: 2000
+          example: Giá dự kiến 2.500.000đ.
       required:
       - version
-      - status
-      - note
+      - consultationContent
       additionalProperties: false
       description: Hoàn tất chỉ qua liên kết đơn KiotViet đã xác minh, không cập nhật trực tiếp COMPLETED.
+    TailoringHistoryItem:
+      type: object
+      properties:
+        id:
+          type: string
+          pattern: ^[1-9][0-9]*$
+          example: '1'
+        requestId:
+          type: string
+          pattern: ^[1-9][0-9]*$
+          example: '123'
+        action:
+          type: string
+          enum:
+          - REQUEST_CREATED
+          - CONSULTATION_UPDATED
+          - QUOTE_RECORDED
+          - KIOT_ORDER_LINKED
+          - CANCELLED
+          example: CONSULTATION_UPDATED
+        status:
+          type: string
+          enum:
+          - NEW
+          - CONTACTED
+          - QUOTED
+          - COMPLETED
+          - CANCELLED
+          example: CONTACTED
+        description:
+          type: string
+          maxLength: 2000
+          example: Nhân viên đã cập nhật nội dung tư vấn.
+        consultationContent:
+          type: string
+          nullable: true
+          maxLength: 2000
+          example: Đã liên hệ khách, chờ xác nhận mẫu.
+        quoteResult:
+          type: string
+          nullable: true
+          maxLength: 2000
+          example: Giá dự kiến 2.500.000đ.
+        actorId:
+          type: string
+          pattern: ^[1-9][0-9]*$
+          nullable: true
+          description: ID nhân viên thực hiện; null đối với sự kiện do khách hàng hoặc hệ thống tạo.
+          example: '5'
+        actorName:
+          type: string
+          example: Nguyễn Minh Anh
+        occurredAt:
+          type: string
+          format: date-time
+          example: '2026-11-25T02:15:00Z'
+      required:
+      - id
+      - requestId
+      - action
+      - status
+      - description
+      - consultationContent
+      - quoteResult
+      - actorId
+      - actorName
+      - occurredAt
     TailoringLink:
       type: object
       properties:
@@ -13338,6 +15392,204 @@ components:
       - items
       - reason
       additionalProperties: false
+    AdminReturnListItem:
+      type: object
+      description: Dữ liệu gọn cho một dòng trong danh sách quản lý đổi trả.
+      properties:
+        id:
+          type: string
+          pattern: ^[1-9][0-9]*$
+          description: ID nội bộ của yêu cầu đổi trả.
+          example: '123'
+        code:
+          type: string
+          example: DT202611250001
+        orderId:
+          type: string
+          pattern: ^[1-9][0-9]*$
+          description: ID nội bộ của đơn hàng gốc.
+          example: '456'
+        orderCode:
+          type: string
+          description: Mã đơn hàng gốc hiển thị trên giao diện.
+          example: FH202611250001
+        customerId:
+          type: string
+          pattern: ^[1-9][0-9]*$
+          nullable: true
+          description: ID tài khoản khách hàng; null nếu đơn không gắn tài khoản.
+          example: '45'
+        customerName:
+          type: string
+          example: Nguyễn Thành Chiến
+        createdAt:
+          type: string
+          format: date-time
+          description: Thời điểm khách hàng gửi yêu cầu đổi trả.
+          example: '2026-11-25T02:15:00Z'
+        orderStatus:
+          type: string
+          enum:
+          - AWAITING_PAYMENT
+          - AWAITING_CONFIRMATION
+          - CONFIRMED
+          - PREPARING
+          - SHIPPING
+          - DELIVERED
+          - CANCELLED
+          - DELIVERY_UNSUCCESSFUL
+          description: Trạng thái hiện tại của đơn hàng gốc.
+          example: DELIVERED
+        customerPhone:
+          type: string
+          nullable: true
+          pattern: ^\+?[0-9]{9,15}$
+          example: 0901234567
+        type:
+          type: string
+          enum:
+          - REFUND
+          - EXCHANGE
+          example: REFUND
+        status:
+          type: string
+          enum:
+          - REQUESTED
+          - APPROVED
+          - REJECTED
+          - RECEIVED
+          example: REQUESTED
+        isClosed:
+          type: boolean
+          example: false
+        version:
+          type: integer
+          format: int64
+          minimum: 1
+          example: 3
+      required:
+      - id
+      - code
+      - orderId
+      - orderCode
+      - customerId
+      - customerName
+      - createdAt
+      - type
+      - status
+      - isClosed
+      - version
+    ReturnEvidenceImage:
+      type: object
+      properties:
+        fileId:
+          type: string
+          pattern: ^[1-9][0-9]*$
+          example: '10'
+        url:
+          type: string
+          format: uri
+          description: URL có thời hạn hoặc URL được cấp quyền để quản trị viên xem ảnh.
+          example: https://cdn.example.com/returns/evidence-10.jpg
+        mimeType:
+          type: string
+          enum:
+          - image/jpeg
+          - image/png
+          example: image/jpeg
+      required:
+      - fileId
+      - url
+      - mimeType
+    ReturnRefundSummary:
+      type: object
+      properties:
+        id:
+          type: string
+          pattern: ^[1-9][0-9]*$
+          example: '40'
+        amount:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Số tiền hoàn bằng VND nguyên.
+          example: 850000
+        status:
+          type: string
+          enum:
+          - PENDING_APPROVAL
+          - REJECTED
+          - PROCESSING
+          - SUCCEEDED
+          - FAILED
+          - NEEDS_RECONCILIATION
+          example: PENDING_APPROVAL
+        updatedAt:
+          type: string
+          format: date-time
+          example: '2026-11-25T04:00:00Z'
+      required:
+      - id
+      - amount
+      - status
+      - updatedAt
+    ReturnHistoryItem:
+      type: object
+      properties:
+        id:
+          type: string
+          pattern: ^[1-9][0-9]*$
+          example: '1'
+        returnId:
+          type: string
+          pattern: ^[1-9][0-9]*$
+          example: '123'
+        action:
+          type: string
+          enum:
+          - REQUEST_CREATED
+          - APPROVED
+          - REJECTED
+          - RECEIPT_RECORDED
+          - REFUND_CREATED
+          - REFUND_UPDATED
+          - EXCHANGE_ORDER_LINKED
+          - CLOSED
+          example: REQUEST_CREATED
+        status:
+          type: string
+          enum:
+          - REQUESTED
+          - APPROVED
+          - REJECTED
+          - RECEIVED
+          example: REQUESTED
+        description:
+          type: string
+          maxLength: 2000
+          example: Khách hàng gửi yêu cầu trả 1 sản phẩm.
+        actorId:
+          type: string
+          pattern: ^[1-9][0-9]*$
+          nullable: true
+          description: ID người thực hiện; null đối với sự kiện hệ thống.
+          example: '45'
+        actorName:
+          type: string
+          example: Nguyễn Thành Chiến
+        occurredAt:
+          type: string
+          format: date-time
+          example: '2026-11-25T02:15:00Z'
+      required:
+      - id
+      - returnId
+      - action
+      - status
+      - description
+      - actorId
+      - actorName
+      - occurredAt
     Return:
       type: object
       properties:
@@ -13354,6 +15606,42 @@ components:
           pattern: ^[1-9][0-9]*$
           description: ID nội bộ dạng chuỗi để không mất chính xác số nguyên lớn.
           example: '123'
+        orderCode:
+          type: string
+          description: Mã đơn hàng gốc hiển thị trên giao diện.
+          example: FH202611250001
+        customerId:
+          type: string
+          pattern: ^[1-9][0-9]*$
+          nullable: true
+          description: ID tài khoản khách hàng; null nếu đơn không gắn tài khoản.
+          example: '45'
+        customerName:
+          type: string
+          example: Nguyễn Thành Chiến
+        createdAt:
+          type: string
+          format: date-time
+          description: Thời điểm khách hàng gửi yêu cầu đổi trả.
+          example: '2026-11-25T02:15:00Z'
+        orderStatus:
+          type: string
+          enum:
+          - AWAITING_PAYMENT
+          - AWAITING_CONFIRMATION
+          - CONFIRMED
+          - PREPARING
+          - SHIPPING
+          - DELIVERED
+          - CANCELLED
+          - DELIVERY_UNSUCCESSFUL
+          description: Trạng thái hiện tại của đơn hàng gốc.
+          example: DELIVERED
+        customerPhone:
+          type: string
+          nullable: true
+          pattern: ^\+?[0-9]{9,15}$
+          example: 0901234567
         type:
           type: string
           enum:
@@ -13377,6 +15665,35 @@ components:
           minLength: 1
           maxLength: 2000
           example: Lý do xử lý đã được xác minh
+        evidenceImages:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReturnEvidenceImage'
+          maxItems: 5
+        paymentId:
+          type: string
+          pattern: ^[1-9][0-9]*$
+          nullable: true
+          example: '789'
+        paymentMethod:
+          type: string
+          enum:
+          - COD
+          - MOMO
+          nullable: true
+          example: MOMO
+        paymentStatus:
+          type: string
+          enum:
+          - UNPAID
+          - PAID
+          - NEEDS_RECONCILIATION
+          nullable: true
+          example: PAID
+        refund:
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/ReturnRefundSummary'
         isClosed:
           type: boolean
           example: false
@@ -13397,9 +15714,21 @@ components:
       - id
       - code
       - orderId
+      - orderCode
+      - customerId
+      - customerName
+      - createdAt
+      - orderStatus
+      - customerPhone
       - type
       - status
       - items
+      - reason
+      - evidenceImages
+      - paymentId
+      - paymentMethod
+      - paymentStatus
+      - refund
       - isClosed
       - version
     ReturnApprove:
@@ -13609,6 +15938,318 @@ components:
       - amount
       - status
       - version
+    RefundCustomerSummary:
+      type: object
+      properties:
+        id:
+          type: string
+          pattern: ^[1-9][0-9]*$
+          example: '45'
+        fullName:
+          type: string
+          example: Nguyễn Thị Bích Ngọc
+      required:
+      - id
+      - fullName
+    RefundPaymentSummary:
+      type: object
+      properties:
+        id:
+          type: string
+          pattern: ^[1-9][0-9]*$
+          example: '123'
+        paymentCode:
+          type: string
+          example: PAY-001
+        method:
+          type: string
+          enum:
+          - COD
+          - MOMO
+          example: MOMO
+        status:
+          type: string
+          enum:
+          - UNCONFIRMED
+          - CONFIRMED
+          - NEEDS_RECONCILIATION
+          example: CONFIRMED
+        providerTransactionId:
+          type: string
+          nullable: true
+          example: '3692581470'
+        amount:
+          type: integer
+          format: int64
+          minimum: 0
+          example: 850000
+        refundedAmount:
+          type: integer
+          format: int64
+          minimum: 0
+          example: 0
+        reservedRefundAmount:
+          type: integer
+          format: int64
+          minimum: 0
+          example: 0
+        refundableAmount:
+          type: integer
+          format: int64
+          minimum: 0
+          example: 850000
+      required:
+      - id
+      - paymentCode
+      - method
+      - status
+      - providerTransactionId
+      - amount
+      - refundedAmount
+      - reservedRefundAmount
+      - refundableAmount
+    RefundAcceptedItem:
+      type: object
+      properties:
+        productId:
+          type: string
+          pattern: ^[1-9][0-9]*$
+          example: '200'
+        productName:
+          type: string
+          example: Áo dài Mộc Tâm
+        variantId:
+          type: string
+          pattern: ^[1-9][0-9]*$
+          example: '201'
+        sku:
+          type: string
+          example: AD10005DOM
+        colorName:
+          type: string
+          example: Đỏ
+        sizeCode:
+          type: string
+          example: M
+        quantity:
+          type: integer
+          minimum: 1
+          example: 1
+      required:
+      - productId
+      - productName
+      - variantId
+      - sku
+      - colorName
+      - sizeCode
+      - quantity
+    RefundBasisDetail:
+      type: object
+      properties:
+        type:
+          type: string
+          enum:
+          - CANCELLATION
+          - RETURN
+          - OVERPAYMENT
+          example: RETURN
+        id:
+          type: string
+          pattern: ^[1-9][0-9]*$
+          example: '456'
+        code:
+          type: string
+          example: DT202611250001
+        intakeResult:
+          type: string
+          enum:
+          - NOT_APPLICABLE
+          - PENDING
+          - RECEIVED_ACCEPTED
+          - RECEIVED_PARTIAL
+          - RECEIVED_REJECTED
+          example: RECEIVED_ACCEPTED
+        reason:
+          type: string
+          example: Hoàn tiền cho phần hàng trả được chấp nhận.
+        acceptedItems:
+          type: array
+          items:
+            $ref: '#/components/schemas/RefundAcceptedItem'
+      required:
+      - type
+      - id
+      - code
+      - intakeResult
+      - reason
+      - acceptedItems
+    RefundProviderResult:
+      type: object
+      properties:
+        submissionStatus:
+          type: string
+          enum:
+          - NOT_SENT
+          - SUBMITTED
+          - FAILED
+          - UNKNOWN
+          - COMPLETED
+          example: NOT_SENT
+        providerRefundId:
+          type: string
+          nullable: true
+          example: momo-refund-001
+        resultCode:
+          type: string
+          nullable: true
+          example: '0'
+        message:
+          type: string
+          nullable: true
+          example: Successful.
+        lastCheckedAt:
+          type: string
+          format: date-time
+          nullable: true
+          example: '2026-11-27T03:30:00Z'
+        completedAt:
+          type: string
+          format: date-time
+          nullable: true
+          example: '2026-11-27T03:31:00Z'
+      required:
+      - submissionStatus
+      - providerRefundId
+      - resultCode
+      - message
+      - lastCheckedAt
+      - completedAt
+    RefundDetail:
+      allOf:
+      - $ref: '#/components/schemas/Refund'
+      - type: object
+        properties:
+          refundCode:
+            type: string
+            example: REF-001
+          orderId:
+            type: string
+            pattern: ^[1-9][0-9]*$
+            example: '789'
+          orderCode:
+            type: string
+            example: FH202611250001
+          customer:
+            $ref: '#/components/schemas/RefundCustomerSummary'
+          requestedAt:
+            type: string
+            format: date-time
+            example: '2026-11-27T03:00:00Z'
+          payment:
+            $ref: '#/components/schemas/RefundPaymentSummary'
+          basis:
+            $ref: '#/components/schemas/RefundBasisDetail'
+          providerResult:
+            $ref: '#/components/schemas/RefundProviderResult'
+        required:
+        - refundCode
+        - orderId
+        - orderCode
+        - customer
+        - requestedAt
+        - payment
+        - basis
+        - providerResult
+    RefundHistoryActor:
+      type: object
+      properties:
+        id:
+          type: string
+          pattern: ^[1-9][0-9]*$
+          nullable: true
+          example: '10'
+        fullName:
+          type: string
+          example: Nguyễn Văn Admin
+      required:
+      - id
+      - fullName
+    RefundHistoryItem:
+      type: object
+      properties:
+        id:
+          type: string
+          pattern: ^[1-9][0-9]*$
+          example: '1001'
+        action:
+          type: string
+          enum:
+          - CREATED
+          - APPROVED
+          - REJECTED
+          - SUBMITTED
+          - CHECKED
+          - RETRIED
+          - SUCCEEDED
+          - FAILED
+          - MANUALLY_CONFIRMED
+          example: APPROVED
+        fromStatus:
+          type: string
+          nullable: true
+          enum:
+          - PENDING_APPROVAL
+          - REJECTED
+          - PROCESSING
+          - SUCCEEDED
+          - FAILED
+          - NEEDS_RECONCILIATION
+          example: PENDING_APPROVAL
+        toStatus:
+          type: string
+          enum:
+          - PENDING_APPROVAL
+          - REJECTED
+          - PROCESSING
+          - SUCCEEDED
+          - FAILED
+          - NEEDS_RECONCILIATION
+          example: PROCESSING
+        reason:
+          type: string
+          nullable: true
+          example: Đã kiểm tra căn cứ và số tiền hoàn.
+        providerResultCode:
+          type: string
+          nullable: true
+          example: '0'
+        createdAt:
+          type: string
+          format: date-time
+          example: '2026-11-27T03:15:00Z'
+        createdBy:
+          $ref: '#/components/schemas/RefundHistoryActor'
+      required:
+      - id
+      - action
+      - fromStatus
+      - toStatus
+      - reason
+      - providerResultCode
+      - createdAt
+      - createdBy
+    RefundCheckRequest:
+      type: object
+      properties:
+        version:
+          type: integer
+          format: int64
+          minimum: 1
+          example: 3
+          description: Phiên bản đã đọc; backend tăng khi cập nhật thành công.
+      required:
+      - version
+      additionalProperties: false
     ManualRefundEvidence:
       type: object
       properties:
@@ -13685,6 +16326,71 @@ components:
       - resolution
       - note
       additionalProperties: false
+    PaymentReconciliationEvidenceFile:
+      type: object
+      properties:
+        fileId:
+          type: string
+          pattern: ^[1-9][0-9]*$
+          example: '123'
+        fileName:
+          type: string
+          example: doi-soat-momo.png
+        url:
+          type: string
+          format: uri
+          description: URL có thời hạn và chỉ cấp cho người có quyền xem chứng từ.
+          example: https://cdn.example.com/private/evidence/123
+      required:
+      - fileId
+      - fileName
+      - url
+    PaymentReconciliationActor:
+      type: object
+      properties:
+        id:
+          type: string
+          pattern: ^[1-9][0-9]*$
+          example: '10'
+        fullName:
+          type: string
+          example: Nguyễn Văn Admin
+      required:
+      - id
+      - fullName
+    PaymentReconciliationRecord:
+      type: object
+      properties:
+        id:
+          type: string
+          pattern: ^[1-9][0-9]*$
+          example: '700'
+        resolution:
+          type: string
+          enum:
+          - RESOLVED
+          - KEEP_OPEN
+          example: RESOLVED
+        note:
+          type: string
+          example: Đã kiểm tra và xác nhận giao dịch với MoMo.
+        evidenceFiles:
+          type: array
+          items:
+            $ref: '#/components/schemas/PaymentReconciliationEvidenceFile'
+        createdAt:
+          type: string
+          format: date-time
+          example: '2026-11-27T03:00:00Z'
+        createdBy:
+          $ref: '#/components/schemas/PaymentReconciliationActor'
+      required:
+      - id
+      - resolution
+      - note
+      - evidenceFiles
+      - createdAt
+      - createdBy
     InventoryAdjustmentRequest:
       type: object
       properties:
@@ -13899,10 +16605,9 @@ components:
         maxDiscountAmount:
           type: integer
           format: int64
-          minimum: 0
+          minimum: 1
           example: 350000
           description: VND nguyên, không dùng số thực.
-          nullable: true
         minSubtotal:
           type: integer
           format: int64
@@ -13965,10 +16670,9 @@ components:
         maxDiscountAmount:
           type: integer
           format: int64
-          minimum: 0
+          minimum: 1
           example: 350000
           description: VND nguyên, không dùng số thực.
-          nullable: true
         minSubtotal:
           type: integer
           format: int64
@@ -13989,6 +16693,7 @@ components:
       required:
       - code
       - percent
+      - maxDiscountAmount
       - startsAt
       - endsAt
       - isActive
@@ -14017,10 +16722,9 @@ components:
         maxDiscountAmount:
           type: integer
           format: int64
-          minimum: 0
+          minimum: 1
           example: 350000
           description: VND nguyên, không dùng số thực.
-          nullable: true
         minSubtotal:
           type: integer
           format: int64
@@ -14061,14 +16765,20 @@ components:
         templateCode:
           type: string
           example: ORDER_CONFIRMED
+        templateName:
+          type: string
+          example: Xác nhận đơn hàng
         templateVersion:
           type: integer
           format: int64
           minimum: 1
           example: 1
-        contentSnapshot:
+        subjectSnapshot:
           type: string
-          example: Nội dung đã gửi.
+          example: Xác nhận đơn hàng FH202611250001
+        bodySnapshot:
+          type: string
+          example: Xin chào Nguyễn Thị Bích Ngọc, đơn hàng FH202611250001 của bạn đã được tiếp nhận.
         status:
           type: string
           enum:
@@ -14089,14 +16799,38 @@ components:
           type: string
           nullable: true
           example: MAIL_DELIVERY_FAILED
+        errorMessage:
+          type: string
+          nullable: true
+          example: Máy chủ email từ chối người nhận.
       required:
       - id
       - recipient
       - channel
       - templateCode
+      - templateName
       - templateVersion
+      - subjectSnapshot
+      - bodySnapshot
       - status
       - createdAt
+      - sentAt
+      - errorCode
+      - errorMessage
+    NotificationTemplateVariable:
+      type: object
+      properties:
+        key:
+          type: string
+          pattern: ^[A-Za-z][A-Za-z0-9]*$
+          example: customerName
+        label:
+          type: string
+          example: Tên khách hàng
+      required:
+      - key
+      - label
+      additionalProperties: false
     NotificationTemplate:
       type: object
       properties:
@@ -14108,6 +16842,9 @@ components:
         code:
           type: string
           example: ORDER_CONFIRMED
+        name:
+          type: string
+          example: Xác nhận đơn hàng
         subject:
           type: string
           example: Thông tin đơn {{orderCode}}
@@ -14117,8 +16854,7 @@ components:
         allowedVariables:
           type: array
           items:
-            type: string
-            example: orderCode
+            $ref: '#/components/schemas/NotificationTemplateVariable'
         version:
           type: integer
           format: int64
@@ -14128,10 +16864,50 @@ components:
       required:
       - id
       - code
+      - name
       - subject
       - body
       - allowedVariables
       - version
+    NotificationTemplateVersionAuthor:
+      type: object
+      properties:
+        id:
+          type: string
+          pattern: ^[1-9][0-9]*$
+          example: '10'
+        fullName:
+          type: string
+          example: Nguyễn Văn Admin
+      required:
+      - id
+      - fullName
+    NotificationTemplateVersion:
+      type: object
+      properties:
+        version:
+          type: integer
+          format: int64
+          minimum: 1
+          example: 3
+        subject:
+          type: string
+          example: Xác nhận đơn hàng {{orderCode}}
+        body:
+          type: string
+          example: Xin chào {{customerName}}, đơn hàng {{orderCode}} của bạn đã được tiếp nhận.
+        createdAt:
+          type: string
+          format: date-time
+          example: '2026-11-25T02:00:00Z'
+        createdBy:
+          $ref: '#/components/schemas/NotificationTemplateVersionAuthor'
+      required:
+      - version
+      - subject
+      - body
+      - createdAt
+      - createdBy
     TemplateUpdate:
       type: object
       properties:
@@ -14194,6 +16970,7 @@ components:
           - RETURN
           - PRODUCT
           - REFUND_EVIDENCE
+          - TAILORING_REFERENCE
           example: REVIEW
         mimeType:
           type: string
@@ -14276,22 +17053,30 @@ components:
           enum:
           - Asia/Ho_Chi_Minh
           example: Asia/Ho_Chi_Minh
-        deliveredNetRevenue:
+        groupBy:
+          type: string
+          enum:
+          - DAY
+          - MONTH
+          example: DAY
+        deliveredRevenue:
           type: integer
           format: int64
           minimum: 0
-          example: 350000
-          description: VND nguyên, không dùng số thực.
-        returnedNetRevenue:
+          example: 10000000
+          description: Tiền hàng của các đơn giao thành công sau giảm giá, chưa trừ giá trị hàng nhận hoàn; không gồm phí vận chuyển.
+        returnedRevenue:
           type: integer
           format: int64
           minimum: 0
-          example: 0
+          example: 1800000
+          description: Giá trị hàng đã nhận hoàn trong kỳ.
         netRevenue:
           type: integer
           format: int64
           minimum: -9007199254740991
-          example: 350000
+          example: 8200000
+          description: deliveredRevenue trừ returnedRevenue; có thể âm nếu kỳ chỉ phát sinh nhận hoàn.
         deliveredOrderCount:
           type: integer
           format: int64
@@ -14321,17 +17106,111 @@ components:
       - from
       - to
       - timezone
-      - deliveredNetRevenue
-      - returnedNetRevenue
+      - groupBy
+      - deliveredRevenue
+      - returnedRevenue
       - netRevenue
       - deliveredOrderCount
       - deliveredQuantity
       - returnedQuantity
       - generatedAt
       - dataStatus
+    RevenueBreakdownItem:
+      type: object
+      properties:
+        period:
+          type: string
+          description: YYYY-MM-DD khi groupBy=DAY; YYYY-MM khi groupBy=MONTH.
+          example: '2026-11-17'
+        periodStart:
+          type: string
+          format: date
+          example: '2026-11-17'
+        periodEnd:
+          type: string
+          format: date
+          example: '2026-11-17'
+        deliveredOrderCount:
+          type: integer
+          format: int64
+          minimum: 0
+          example: 2
+        deliveredRevenue:
+          type: integer
+          format: int64
+          minimum: 0
+          example: 800000
+        returnedRevenue:
+          type: integer
+          format: int64
+          minimum: 0
+          example: 0
+        netRevenue:
+          type: integer
+          format: int64
+          minimum: -9007199254740991
+          example: 800000
+      required:
+      - period
+      - periodStart
+      - periodEnd
+      - deliveredOrderCount
+      - deliveredRevenue
+      - returnedRevenue
+      - netRevenue
+    RevenueBreakdown:
+      type: object
+      properties:
+        from:
+          type: string
+          format: date
+          example: '2026-11-17'
+        to:
+          type: string
+          format: date
+          example: '2026-11-25'
+        timezone:
+          type: string
+          enum:
+          - Asia/Ho_Chi_Minh
+          example: Asia/Ho_Chi_Minh
+        groupBy:
+          type: string
+          enum:
+          - DAY
+          - MONTH
+          example: DAY
+        items:
+          type: array
+          description: Bao gồm cả mốc không phát sinh với các giá trị bằng 0 để biểu đồ không bị đứt quãng.
+          items:
+            $ref: '#/components/schemas/RevenueBreakdownItem'
+        generatedAt:
+          type: string
+          format: date-time
+          example: '2026-11-25T10:00:00Z'
+        dataStatus:
+          type: string
+          enum:
+          - CONFIRMED
+          - PENDING_RECONCILIATION
+          example: CONFIRMED
+      required:
+      - from
+      - to
+      - timezone
+      - groupBy
+      - items
+      - generatedAt
+      - dataStatus
     TopProduct:
       type: object
       properties:
+        rank:
+          type: integer
+          minimum: 1
+          maximum: 5
+          example: 1
         productId:
           type: string
           pattern: ^[1-9][0-9]*$
@@ -14356,6 +17235,7 @@ components:
           minimum: 1
           example: 9
       required:
+      - rank
       - productId
       - name
       - deliveredQuantity
@@ -14475,6 +17355,27 @@ components:
           pattern: ^[1-9][0-9]*$
           description: ID nội bộ dạng chuỗi để không mất chính xác số nguyên lớn.
           example: '123'
+        variantId:
+          type: string
+          pattern: ^[1-9][0-9]*$
+          example: '20'
+        sku:
+          type: string
+          example: AD10005DOM
+        productName:
+          type: string
+          example: Áo dài Mộc Tâm
+        colorName:
+          type: string
+          example: Đỏ
+        sizeCode:
+          type: string
+          example: M
+        orderedQuantity:
+          type: integer
+          format: int64
+          minimum: 1
+          example: 1
         requestedQuantity:
           type: integer
           format: int64
@@ -14510,25 +17411,72 @@ components:
           format: int64
           minimum: 0
           example: 0
+        inspectionNote:
+          type: string
+          nullable: true
+          maxLength: 2000
+          description: Kết quả kiểm nhận hoặc lý do không chấp nhận của dòng hàng.
+          example: Sản phẩm còn nguyên tem, đủ điều kiện hoàn.
       required:
       - orderItemId
+      - variantId
+      - sku
+      - productName
+      - colorName
+      - sizeCode
+      - orderedQuantity
       - requestedQuantity
       - approvedQuantity
       - receivedQuantity
       - acceptedQuantity
       - resalableQuantity
       - reservedQuantity
+      - refundableNetAmount
+      - inspectionNote
+    ProductFilterColor:
+      type: object
+      properties:
+        id:
+          type: string
+          pattern: ^[1-9][0-9]*$
+          example: '2'
+        name:
+          type: string
+          example: Đỏ
+        hex:
+          type: string
+          nullable: true
+          pattern: '^#[0-9A-Fa-f]{6}$'
+          example: '#C62828'
+      required:
+      - id
+      - name
+      - hex
+      additionalProperties: false
+    ProductFilterSize:
+      type: object
+      properties:
+        code:
+          type: string
+          example: M
+        label:
+          type: string
+          example: M
+      required:
+      - code
+      - label
+      additionalProperties: false
     ProductFilters:
       type: object
       properties:
         colors:
           type: array
           items:
-            $ref: '#/components/schemas/Color'
+            $ref: '#/components/schemas/ProductFilterColor'
         sizes:
           type: array
           items:
-            $ref: '#/components/schemas/SizeOption'
+            $ref: '#/components/schemas/ProductFilterSize'
         minPrice:
           type: integer
           format: int64
@@ -14541,9 +17489,17 @@ components:
           minimum: 0
           example: 350000
           description: VND nguyên, không dùng số thực.
+        maxDiscountPercent:
+          type: integer
+          minimum: 0
+          maximum: 100
+          example: 100
       required:
       - colors
       - sizes
+      - minPrice
+      - maxPrice
+      - maxDiscountPercent
   responses:
     Error400:
       description: Dữ liệu đầu vào không hợp lệ.

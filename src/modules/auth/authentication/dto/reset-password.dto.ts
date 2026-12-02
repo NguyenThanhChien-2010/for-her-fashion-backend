@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsString, Length, MaxLength, MinLength } from 'class-validator';
+import { IsString, Length } from 'class-validator';
+import { MatchProperty } from '../../../../common/validators/match-property.decorator';
 import { StrongPassword } from './password.decorator';
 
 export class ResetPasswordDto {
@@ -11,9 +12,17 @@ export class ResetPasswordDto {
   @StrongPassword()
   password!: string;
 
-  @ApiProperty({ description: 'Nhập lại mật khẩu mới.', example: 'MatKhauMoi!2026', writeOnly: true })
+  @ApiProperty({
+    description: 'Nhập lại chính xác mật khẩu mới.',
+    example: 'MatKhauMoi!2026',
+    minLength: 8,
+    maxLength: 128,
+    writeOnly: true,
+  })
   @IsString()
-  @MinLength(1)
-  @MaxLength(128)
+  @Length(8, 128)
+  @MatchProperty('password', {
+    message: 'Mật khẩu xác nhận không khớp.',
+  })
   passwordConfirmation!: string;
 }

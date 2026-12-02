@@ -8,6 +8,7 @@ import { ProductStatus, Prisma } from '@prisma/client';
 import { apiErrorPayload, ErrorCode } from '../../../common/errors/api-error';
 import { PrismaService } from '../../prisma/prisma.service';
 import { toPublicProductResponse } from '../catalog/public-product.mapper';
+import { buildPublicProductInclude } from '../catalog/public-product.query';
 
 @Injectable()
 export class RecentlyViewedProductsService {
@@ -94,14 +95,7 @@ export class RecentlyViewedProductsService {
         orderBy: [{ viewedAt: 'desc' }, { productId: 'desc' }],
         include: {
           product: {
-            include: {
-              images: {
-                orderBy: [
-                  { sortOrder: Prisma.SortOrder.asc },
-                  { id: Prisma.SortOrder.asc },
-                ],
-              },
-            },
+            include: buildPublicProductInclude(userId),
           },
         },
       }),

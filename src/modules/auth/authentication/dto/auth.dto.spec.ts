@@ -91,6 +91,32 @@ describe('Auth DTO validation', () => {
     ).toBeGreaterThan(0);
   });
 
+  it('requires matching strong password confirmations', () => {
+    const resetErrors = validateSync(
+      plainToInstance(ResetPasswordDto, {
+        token: 'one-time-reset-token',
+        password: 'StrongPass@123',
+        passwordConfirmation: 'DifferentPass@123',
+      }),
+    );
+    const invitationErrors = validateSync(
+      plainToInstance(InternalAccountSetupDto, {
+        token: 'one-time-invitation-token',
+        password: 'StrongPass@123',
+        passwordConfirmation: 'DifferentPass@123',
+      }),
+    );
+
+    expect(
+      resetErrors.some(({ property }) => property === 'passwordConfirmation'),
+    ).toBe(true);
+    expect(
+      invitationErrors.some(
+        ({ property }) => property === 'passwordConfirmation',
+      ),
+    ).toBe(true);
+  });
+
   it('validates the password setup invitation request', () => {
     expect(
       validateSync(
