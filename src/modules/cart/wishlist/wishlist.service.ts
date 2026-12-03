@@ -4,6 +4,7 @@ import { Prisma, ProductStatus, SyncState } from '@prisma/client';
 import { apiErrorPayload, ErrorCode } from '../../../common/errors/api-error';
 import { PrismaService } from '../../prisma/prisma.service';
 import type { VariantAvailability } from '../../products/variants/variant.types';
+import { productImagesQuery, toProductImage } from '../../products/product-image.mapper';
 
 const productSelect = {
   id: true,
@@ -14,10 +15,7 @@ const productSelect = {
   isNew: true,
   isBestSeller: true,
   status: true,
-  images: {
-    orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
-    select: { fileId: true, colorId: true, sortOrder: true },
-  },
+  images: productImagesQuery,
   variants: {
     where: { isActive: true },
     orderBy: { colorId: 'asc' },
@@ -74,11 +72,7 @@ export class WishlistService {
       discountPercent: product.discountPercent,
       isNew: product.isNew,
       isBestSeller: product.isBestSeller,
-      images: product.images.map(({ fileId, colorId, sortOrder }) => ({
-        fileId: String(fileId),
-        colorId: colorId === null ? null : String(colorId),
-        sortOrder,
-      })),
+      images: product.images.map(toProductImage),
       colors: [...colors.values()],
       availability,
     };
