@@ -25,6 +25,7 @@ import { ProductsModule } from './modules/products/products.module';
 import { InventoryModule } from './modules/inventory/inventory.module';
 import { PrismaModule } from './modules/prisma/prisma.module';
 import { UploadsModule } from './modules/uploads/uploads.module';
+import { VouchersModule } from './modules/vouchers/vouchers.module';
 
 @Module({
   imports: [
@@ -96,6 +97,9 @@ import { UploadsModule } from './modules/uploads/uploads.module';
 
     // BE-03: Cart (M04)
     CartModule,
+
+    // BE-03: Vouchers (M05)
+    VouchersModule,
 
     // Shared: Uploads
     UploadsModule,
