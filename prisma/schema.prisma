@@ -128,6 +128,12 @@ enum NotificationStatus {
   FAILED
 }
 
+enum BannerPosition {
+  HOME_HERO
+  HOME_AO_DAI
+  HOME_GALLERY
+}
+
 enum ReconciliationStatus {
   MATCHED
   MISMATCHED
@@ -1004,8 +1010,30 @@ model File {
   productImages       ProductImage[]
   reviewImages        ReviewImage[]
   returnRequestImages ReturnRequestImage[]
+  banners             Banner[]
 
   @@map("files")
+}
+
+// M15: Quản lý banner trang chủ.
+model Banner {
+  id          Int            @id @default(autoincrement())
+  fileId      Int
+  title       String?        @db.VarChar(200)
+  description String?        @db.Text
+  buttonText  String?        @db.VarChar(100)
+  linkUrl     String?        @db.VarChar(2048)
+  position    BannerPosition
+  sortOrder   Int            @default(0)
+  isActive    Boolean        @default(true)
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  file File @relation(fields: [fileId], references: [id], onDelete: Restrict)
+
+  @@index([position, isActive, sortOrder])
+  @@index([fileId])
+  @@map("banners")
 }
 
 model AuditLog {

@@ -404,7 +404,34 @@ describe('M01 + Shared HTTP contract', () => {
       mimeType: 'image/jpeg',
       sizeBytes: 4,
       access: 'PRIVATE',
+      url: expect.stringMatching(/^\/uploads\/[0-9a-f-]+\.jpg$/),
     });
+  });
+
+  it('POST /uploads accepts the BANNER purpose for M15', async () => {
+    prisma.file.create.mockResolvedValueOnce({
+      id: 31,
+      purpose: 'BANNER',
+      mimeType: 'image/png',
+      sizeBytes: 8,
+    });
+    const result = await request(app.getHttpServer())
+      .post('/api/v1/uploads')
+      .set('Authorization', `Bearer ${accessToken()}`)
+      .field('purpose', 'BANNER')
+      .attach('file', Buffer.from('89504e470d0a1a0a', 'hex'), {
+        filename: 'banner.png',
+        contentType: 'image/png',
+      })
+      .expect(201);
+
+    expect(result.body.data).toEqual(
+      expect.objectContaining({
+        id: '31',
+        purpose: 'BANNER',
+        url: expect.stringMatching(/^\/uploads\/[0-9a-f-]+\.png$/),
+      }),
+    );
   });
 
   it('POST /uploads rejects a non-image payload with VALIDATION_ERROR', async () => {

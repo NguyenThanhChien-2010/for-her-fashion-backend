@@ -136,8 +136,17 @@ export class UploadDto {
   @ApiProperty({ example: '123' })
   id!: string;
 
-  @ApiProperty({ enum: ['REVIEW', 'RETURN', 'PRODUCT', 'REFUND_EVIDENCE'], example: 'REVIEW' })
-  purpose!: 'REVIEW' | 'RETURN' | 'PRODUCT' | 'REFUND_EVIDENCE';
+  @ApiProperty({
+    enum: ['REVIEW', 'RETURN', 'PRODUCT', 'REFUND_EVIDENCE', 'TAILORING_REFERENCE', 'BANNER'],
+    example: 'REVIEW',
+  })
+  purpose!:
+    | 'REVIEW'
+    | 'RETURN'
+    | 'PRODUCT'
+    | 'REFUND_EVIDENCE'
+    | 'TAILORING_REFERENCE'
+    | 'BANNER';
 
   @ApiProperty({ enum: ['image/jpeg', 'image/png'], example: 'image/jpeg' })
   mimeType!: 'image/jpeg' | 'image/png';
@@ -147,6 +156,12 @@ export class UploadDto {
 
   @ApiProperty({ enum: ['PRIVATE', 'PUBLIC_AFTER_APPROVAL'], example: 'PRIVATE' })
   access!: 'PRIVATE' | 'PUBLIC_AFTER_APPROVAL';
+
+  @ApiProperty({
+    example: '/uploads/550e8400-e29b-41d4-a716-446655440000.jpg',
+    description: 'URL hoặc đường dẫn tương đối để hiển thị tệp vừa tải lên.',
+  })
+  url!: string;
 }
 
 function successEnvelope(model: Type<unknown> | null): Record<string, unknown> {

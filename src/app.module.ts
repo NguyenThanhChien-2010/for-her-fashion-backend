@@ -25,6 +25,7 @@ import { ProductsModule } from './modules/products/products.module';
 import { InventoryModule } from './modules/inventory/inventory.module';
 import { PrismaModule } from './modules/prisma/prisma.module';
 import { UploadsModule } from './modules/uploads/uploads.module';
+import { BannersModule } from './modules/banners/banners.module';
 
 @Module({
   imports: [
@@ -99,6 +100,9 @@ import { UploadsModule } from './modules/uploads/uploads.module';
 
     // Shared: Uploads
     UploadsModule,
+
+    // M15: Homepage banners
+    BannersModule,
   ],
 
   controllers: [AppController],
