@@ -1,7 +1,14 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsEnum } from 'class-validator';
 
-export const UPLOAD_PURPOSES = ['REVIEW', 'RETURN', 'PRODUCT', 'REFUND_EVIDENCE'] as const;
+export const UPLOAD_PURPOSES = [
+  'REVIEW',
+  'RETURN',
+  'PRODUCT',
+  'REFUND_EVIDENCE',
+  'TAILORING_REFERENCE',
+  'BANNER',
+] as const;
 
 export type UploadPurpose = (typeof UPLOAD_PURPOSES)[number];
 

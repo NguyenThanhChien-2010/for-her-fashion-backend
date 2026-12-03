@@ -54,6 +54,12 @@ export class RecentlyViewedImageDto {
 
   @ApiProperty({ example: 0 })
   sortOrder!: number;
+
+  @ApiProperty({
+    example: '/uploads/product-10.jpg',
+    format: 'uri-reference',
+  })
+  url!: string;
 }
 
 export class RecentlyViewedProductDto {

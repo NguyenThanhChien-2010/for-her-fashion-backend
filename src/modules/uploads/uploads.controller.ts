@@ -20,7 +20,7 @@ import {
   ApiSuccessResponse,
   UploadDto,
 } from '../../common/swagger/api-contract.docs';
-import { UploadPurposeDto } from './dto/upload-purpose.dto';
+import { UPLOAD_PURPOSES, UploadPurposeDto } from './dto/upload-purpose.dto';
 
 const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png'] as const;
 const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
@@ -53,7 +53,7 @@ export class UploadsController {
       properties: {
         purpose: {
           type: 'string',
-          enum: ['REVIEW', 'RETURN', 'PRODUCT', 'REFUND_EVIDENCE'],
+          enum: [...UPLOAD_PURPOSES],
           example: 'REVIEW',
         },
         file: { type: 'string', format: 'binary' },
@@ -96,6 +96,7 @@ export class UploadsController {
         mimeType: created.mimeType as 'image/jpeg' | 'image/png',
         sizeBytes: created.sizeBytes,
         access: 'PRIVATE',
+        url: stored.url,
       };
     } catch (error) {
       // Dọn file nếu ghi metadata thất bại.

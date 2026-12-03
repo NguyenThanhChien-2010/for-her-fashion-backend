@@ -36,6 +36,8 @@ tags:
   description: Thông báo
 - name: M14
   description: Báo cáo
+- name: M15
+  description: Quản lý banner trang chủ
 - name: Shared
   description: Hạ tầng tệp dùng chung; không phải module nghiệp vụ mới
 paths:
@@ -1573,11 +1575,21 @@ paths:
                 - traceId
               example:
                 data:
-                  items: []
+                  items:
+                  - id: '123'
+                    productId: '45'
+                    rating: 5
+                    comment: Sản phẩm phù hợp mô tả.
+                    imageFileIds:
+                    - '10'
+                    images:
+                    - fileId: '10'
+                      url: https://cdn.example.com/reviews/image-10.jpg
+                      mimeType: image/jpeg
                   pagination:
                     page: 1
                     limit: 20
-                    total: 0
+                    total: 1
                 traceId: req-example-001
         '400':
           $ref: '#/components/responses/Error400'
@@ -2669,6 +2681,7 @@ paths:
                   - fileId: '10'
                     colorId: '2'
                     sortOrder: 0
+                    url: /uploads/product-10.jpg
                   status: ACTIVE
                   version: 3
                 traceId: req-example-001
@@ -4166,6 +4179,7 @@ paths:
                     - fileId: '10'
                       colorId: '2'
                       sortOrder: 0
+                      url: /uploads/product-10.jpg
                     colors:
                     - id: '2'
                       name: Đỏ
@@ -4260,6 +4274,7 @@ paths:
                   - fileId: '10'
                     colorId: '2'
                     sortOrder: 0
+                    url: /uploads/product-10.jpg
                   colors:
                   - id: '2'
                     name: Đỏ
@@ -4757,6 +4772,7 @@ paths:
                     - fileId: '10'
                       colorId: '2'
                       sortOrder: 0
+                      url: /uploads/product-10.jpg
                     color:
                       id: '2'
                       name: Đỏ
@@ -7617,6 +7633,312 @@ paths:
               version: 3
               resolution: RESOLVED
               note: Lý do xử lý đã được xác minh
+  /banners:
+    get:
+      tags:
+      - M15
+      summary: Lấy banner hiển thị phía khách hàng
+      operationId: m15_get_banners
+      description: Chỉ trả banner đang hoạt động, sắp xếp theo vị trí, sortOrder và ID.
+      x-module: M15
+      x-roles:
+      - PUBLIC
+      security: []
+      parameters:
+      - name: position
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/BannerPosition'
+      responses:
+        '200':
+          description: Xử lý thành công.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Banner'
+                  traceId:
+                    type: string
+                required:
+                - data
+                - traceId
+              example:
+                data:
+                - id: '1'
+                  fileId: '101'
+                  imageUrl: /uploads/home-hero.jpg
+                  title: Vẻ đẹp tự nhiên
+                  description: Thời trang dành cho những khoảnh khắc của bạn.
+                  buttonText: Khám phá bộ sưu tập
+                  linkUrl: /products?isNew=true
+                  position: HOME_HERO
+                  sortOrder: 0
+                  isActive: true
+                  createdAt: '2026-12-03T08:30:00.000Z'
+                  updatedAt: '2026-12-03T08:30:00.000Z'
+                traceId: req-example-001
+        '400':
+          $ref: '#/components/responses/Error400'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /admin/banners:
+    get:
+      tags:
+      - M15
+      summary: Danh sách banner
+      operationId: m15_get_admin_banners
+      description: Danh sách banner quản trị có lọc vị trí, trạng thái và phân trang.
+      x-module: M15
+      x-roles:
+      - ADMIN
+      - STAFF
+      parameters:
+      - name: position
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/BannerPosition'
+      - name: isActive
+        in: query
+        required: false
+        schema:
+          type: boolean
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+      responses:
+        '200':
+          description: Xử lý thành công.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Banner'
+                      pagination:
+                        $ref: '#/components/schemas/Pagination'
+                    required:
+                    - items
+                    - pagination
+                  traceId:
+                    type: string
+                required:
+                - data
+                - traceId
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+    post:
+      tags:
+      - M15
+      summary: Tạo banner
+      operationId: m15_post_admin_banners
+      description: fileId phải thuộc tệp được tải qua POST /uploads với purpose BANNER.
+      x-module: M15
+      x-roles:
+      - ADMIN
+      - STAFF
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BannerCreate'
+            example:
+              fileId: '101'
+              title: Vẻ đẹp tự nhiên
+              description: Thời trang dành cho những khoảnh khắc của bạn.
+              buttonText: Khám phá bộ sưu tập
+              linkUrl: /products?isNew=true
+              position: HOME_HERO
+              sortOrder: 0
+              isActive: true
+      responses:
+        '201':
+          description: Tạo banner thành công.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Banner'
+                  traceId:
+                    type: string
+                required:
+                - data
+                - traceId
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /admin/banners/{bannerId}:
+    parameters:
+    - name: bannerId
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: ^[1-9][0-9]*$
+        example: '1'
+    get:
+      tags:
+      - M15
+      summary: Chi tiết banner
+      operationId: m15_get_admin_banners_bannerId
+      x-module: M15
+      x-roles:
+      - ADMIN
+      - STAFF
+      responses:
+        '200':
+          description: Xử lý thành công.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Banner'
+                  traceId:
+                    type: string
+                required:
+                - data
+                - traceId
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+    patch:
+      tags:
+      - M15
+      summary: Cập nhật banner
+      operationId: m15_patch_admin_banners_bannerId
+      description: Cập nhật một hoặc nhiều trường; fileId mới phải có purpose BANNER.
+      x-module: M15
+      x-roles:
+      - ADMIN
+      - STAFF
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BannerPatch'
+            example:
+              title: Vẻ đẹp tự nhiên - Bộ sưu tập mới
+              sortOrder: 1
+              isActive: true
+      responses:
+        '200':
+          description: Cập nhật banner thành công.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Banner'
+                  traceId:
+                    type: string
+                required:
+                - data
+                - traceId
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+    delete:
+      tags:
+      - M15
+      summary: Xóa banner
+      operationId: m15_delete_admin_banners_bannerId
+      x-module: M15
+      x-roles:
+      - ADMIN
+      responses:
+        '204':
+          description: Xóa banner thành công; không có response body.
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
   /uploads:
     post:
       tags:
@@ -7671,6 +7993,7 @@ paths:
                   mimeType: image/jpeg
                   sizeBytes: 120000
                   access: PRIVATE
+                  url: /uploads/550e8400-e29b-41d4-a716-446655440000.jpg
                 traceId: req-example-001
         '400':
           $ref: '#/components/responses/Error400'
@@ -7705,6 +8028,7 @@ paths:
                   - PRODUCT
                   - REFUND_EVIDENCE
                   - TAILORING_REFERENCE
+                  - BANNER
                   example: REVIEW
                 file:
                   type: string
@@ -16955,6 +17279,153 @@ components:
       required:
       - subject
       - body
+    BannerPosition:
+      type: string
+      enum:
+      - HOME_HERO
+      - HOME_AO_DAI
+      - HOME_GALLERY
+      description: Vị trí hiển thị banner trên trang chủ.
+      example: HOME_HERO
+    Banner:
+      type: object
+      properties:
+        id:
+          type: string
+          pattern: ^[1-9][0-9]*$
+          example: '1'
+        fileId:
+          type: string
+          pattern: ^[1-9][0-9]*$
+          example: '101'
+        imageUrl:
+          type: string
+          format: uri-reference
+          description: URL hoặc đường dẫn tương đối để Frontend hiển thị ảnh banner.
+          example: /uploads/home-hero.jpg
+        title:
+          type: string
+          nullable: true
+          maxLength: 200
+          example: Vẻ đẹp tự nhiên
+        description:
+          type: string
+          nullable: true
+          maxLength: 2000
+          example: Thời trang dành cho những khoảnh khắc của bạn.
+        buttonText:
+          type: string
+          nullable: true
+          maxLength: 100
+          example: Khám phá bộ sưu tập
+        linkUrl:
+          type: string
+          format: uri-reference
+          nullable: true
+          maxLength: 2048
+          example: /products?isNew=true
+        position:
+          $ref: '#/components/schemas/BannerPosition'
+        sortOrder:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+          example: 0
+        isActive:
+          type: boolean
+          example: true
+        createdAt:
+          type: string
+          format: date-time
+          example: '2026-12-03T08:30:00.000Z'
+        updatedAt:
+          type: string
+          format: date-time
+          example: '2026-12-03T08:30:00.000Z'
+      required:
+      - id
+      - fileId
+      - imageUrl
+      - title
+      - description
+      - buttonText
+      - linkUrl
+      - position
+      - sortOrder
+      - isActive
+      - createdAt
+      - updatedAt
+    BannerCreate:
+      type: object
+      additionalProperties: false
+      properties:
+        fileId:
+          type: string
+          pattern: ^[1-9][0-9]*$
+          example: '101'
+        title:
+          type: string
+          nullable: true
+          maxLength: 200
+        description:
+          type: string
+          nullable: true
+          maxLength: 2000
+        buttonText:
+          type: string
+          nullable: true
+          maxLength: 100
+        linkUrl:
+          type: string
+          format: uri-reference
+          nullable: true
+          maxLength: 2048
+        position:
+          $ref: '#/components/schemas/BannerPosition'
+        sortOrder:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+          default: 0
+        isActive:
+          type: boolean
+          default: true
+      required:
+      - fileId
+      - position
+    BannerPatch:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        fileId:
+          type: string
+          pattern: ^[1-9][0-9]*$
+        title:
+          type: string
+          nullable: true
+          maxLength: 200
+        description:
+          type: string
+          nullable: true
+          maxLength: 2000
+        buttonText:
+          type: string
+          nullable: true
+          maxLength: 100
+        linkUrl:
+          type: string
+          format: uri-reference
+          nullable: true
+          maxLength: 2048
+        position:
+          $ref: '#/components/schemas/BannerPosition'
+        sortOrder:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+        isActive:
+          type: boolean
     Upload:
       type: object
       properties:
@@ -16971,6 +17442,7 @@ components:
           - PRODUCT
           - REFUND_EVIDENCE
           - TAILORING_REFERENCE
+          - BANNER
           example: REVIEW
         mimeType:
           type: string
@@ -16989,12 +17461,18 @@ components:
           - PRIVATE
           - PUBLIC_AFTER_APPROVAL
           example: PRIVATE
+        url:
+          type: string
+          format: uri-reference
+          description: URL hoặc đường dẫn tương đối để hiển thị tệp vừa tải lên.
+          example: /uploads/550e8400-e29b-41d4-a716-446655440000.jpg
       required:
       - id
       - purpose
       - mimeType
       - sizeBytes
       - access
+      - url
     SyncJob:
       type: object
       properties:
@@ -17297,17 +17775,26 @@ components:
           example: Sản phẩm phù hợp mô tả.
         imageFileIds:
           type: array
+          deprecated: true
+          description: Tương thích ngược; dùng images để nhận URL ảnh có quyền truy cập.
           items:
             type: string
             pattern: ^[1-9][0-9]*$
             description: ID nội bộ dạng chuỗi để không mất chính xác số nguyên lớn.
             example: '123'
           maxItems: 5
+        images:
+          type: array
+          description: Ảnh đánh giá đã được cấp URL để giao diện hiển thị.
+          items:
+            $ref: '#/components/schemas/ReviewImage'
+          maxItems: 5
       required:
       - id
       - productId
       - rating
       - comment
+      - images
     CustomerRefund:
       type: object
       properties:
