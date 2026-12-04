@@ -23,6 +23,7 @@ import { CartModule } from './modules/cart/cart.module';
 import { CategoriesModule } from './modules/categories/categories.module';
 import { ProductsModule } from './modules/products/products.module';
 import { InventoryModule } from './modules/inventory/inventory.module';
+import { MembershipModule } from './modules/membership/membership.module';
 import { PrismaModule } from './modules/prisma/prisma.module';
 import { UploadsModule } from './modules/uploads/uploads.module';
 import { BannersModule } from './modules/banners/banners.module';
@@ -101,6 +102,9 @@ import { VouchersModule } from './modules/vouchers/vouchers.module';
 
     // BE-03: Vouchers (M05)
     VouchersModule,
+
+    // BE-03: Membership (M09)
+    MembershipModule,
 
     // Shared: Uploads
     UploadsModule,
