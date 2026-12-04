@@ -28,6 +28,7 @@ import { PrismaModule } from './modules/prisma/prisma.module';
 import { UploadsModule } from './modules/uploads/uploads.module';
 import { BannersModule } from './modules/banners/banners.module';
 import { VouchersModule } from './modules/vouchers/vouchers.module';
+import { OrdersModule } from './modules/orders/orders.module';
 import { KiotVietModule } from './modules/kiotviet/kiotviet.module';
 
 @Module({
@@ -106,6 +107,9 @@ import { KiotVietModule } from './modules/kiotviet/kiotviet.module';
 
     // BE-03: Membership (M09)
     MembershipModule,
+
+    // BE-04: Orders and checkout (M06)
+    OrdersModule,
 
     // M08: KiotViet adapter and reliable synchronization
     KiotVietModule,
