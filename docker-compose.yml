@@ -11,14 +11,20 @@ services:
     volumes:
       - mysql_data:/var/lib/mysql
     healthcheck:
-      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u$${MYSQL_USER} -p$${MYSQL_PASSWORD} --silent"]
+      test:
+        [
+          "CMD-SHELL",
+          "mysqladmin ping -h 127.0.0.1 -u$${MYSQL_USER} -p$${MYSQL_PASSWORD} --silent",
+        ]
       interval: 10s
       timeout: 5s
       retries: 10
 
   backend:
-    build: .
-    env_file: .env
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    env_file: backend/.env
     environment:
       DATABASE_URL: mysql://app_user:${MYSQL_PASSWORD:-change-me}@mysql:3306/for_her_fashion_dev
     ports:
