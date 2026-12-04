@@ -4946,7 +4946,7 @@ paths:
                   subtotal: 350000
                   discountAmount: 35000
                   shippingFee: 30000
-                  note: Đơn Test - HKDN | Nhờ các chị không chuyển thành hóa đơn ạ.
+                  note: Đơn Test - HKDN | Nhờ các anh/chị không chuyển thành hóa đơn ạ.
                 traceId: req-example-001
         '400':
           $ref: '#/components/responses/Error400'
@@ -4978,7 +4978,7 @@ paths:
               quoteId: '123'
               confirmedTotalAmount: 345000
               confirmed: true
-              note: Đơn Test - HKDN | Nhờ các chị không chuyển thành hóa đơn ạ.
+              note: Đơn Test - HKDN | Nhờ các anh/chị không chuyển thành hóa đơn ạ.
   /me/orders:
     get:
       tags:
@@ -7672,8 +7672,6 @@ paths:
                 - id: '1'
                   fileId: '101'
                   imageUrl: /uploads/home-hero.jpg
-                  title: Vẻ đẹp tự nhiên
-                  description: Thời trang dành cho những khoảnh khắc của bạn.
                   buttonText: Khám phá bộ sưu tập
                   linkUrl: /products?isNew=true
                   position: HOME_HERO
@@ -7780,8 +7778,6 @@ paths:
               $ref: '#/components/schemas/BannerCreate'
             example:
               fileId: '101'
-              title: Vẻ đẹp tự nhiên
-              description: Thời trang dành cho những khoảnh khắc của bạn.
               buttonText: Khám phá bộ sưu tập
               linkUrl: /products?isNew=true
               position: HOME_HERO
@@ -7880,7 +7876,7 @@ paths:
             schema:
               $ref: '#/components/schemas/BannerPatch'
             example:
-              title: Vẻ đẹp tự nhiên - Bộ sưu tập mới
+              buttonText: Xem bộ sưu tập mới
               sortOrder: 1
               isActive: true
       responses:
@@ -12322,7 +12318,6 @@ components:
         email:
           type: string
           format: email
-          nullable: true
           example: khach@example.com
         phone:
           type: string
@@ -14071,7 +14066,7 @@ components:
         note:
           type: string
           maxLength: 500
-          example: Đơn Test - HKDN | Nhờ các chị không chuyển thành hóa đơn ạ.
+          example: Đơn Test - HKDN | Nhờ các anh/chị không chuyển thành hóa đơn ạ.
         quoteId:
           type: string
           pattern: ^[1-9][0-9]*$
@@ -14302,7 +14297,7 @@ components:
         note:
           type: string
           nullable: true
-          example: Đơn Test - HKDN | Nhờ các chị không chuyển thành hóa đơn ạ.
+          example: Đơn Test - HKDN | Nhờ các anh/chị không chuyển thành hóa đơn ạ.
         id:
           type: string
           pattern: ^[1-9][0-9]*$
@@ -17303,16 +17298,6 @@ components:
           format: uri-reference
           description: URL hoặc đường dẫn tương đối để Frontend hiển thị ảnh banner.
           example: /uploads/home-hero.jpg
-        title:
-          type: string
-          nullable: true
-          maxLength: 200
-          example: Vẻ đẹp tự nhiên
-        description:
-          type: string
-          nullable: true
-          maxLength: 2000
-          example: Thời trang dành cho những khoảnh khắc của bạn.
         buttonText:
           type: string
           nullable: true
@@ -17346,8 +17331,6 @@ components:
       - id
       - fileId
       - imageUrl
-      - title
-      - description
       - buttonText
       - linkUrl
       - position
@@ -17363,14 +17346,6 @@ components:
           type: string
           pattern: ^[1-9][0-9]*$
           example: '101'
-        title:
-          type: string
-          nullable: true
-          maxLength: 200
-        description:
-          type: string
-          nullable: true
-          maxLength: 2000
         buttonText:
           type: string
           nullable: true
@@ -17401,14 +17376,6 @@ components:
         fileId:
           type: string
           pattern: ^[1-9][0-9]*$
-        title:
-          type: string
-          nullable: true
-          maxLength: 200
-        description:
-          type: string
-          nullable: true
-          maxLength: 2000
         buttonText:
           type: string
           nullable: true
@@ -18150,7 +18117,7 @@ x-external-integrations:
       OrderItem.sku: orderDetails[].productCode
       ProductVariant.kiotvietVariantId: orderDetails[].productId
     testOrder:
-      description: Đơn Test - HKDN | Nhờ các chị không chuyển thành hóa đơn ạ.
+      description: Đơn Test - HKDN | Nhờ các anh/chị không chuyển thành hóa đơn ạ.
       makeInvoice: false
     configuration:
     - KIOT_CLIENT_ID
@@ -18248,7 +18215,7 @@ x-external-integrations:
       - chống trùng transId
       resultCode: Chỉ xác nhận thu khi kết quả đã xác minh thành công. Mã khác 0 được phân loại theo bảng mã chính
         thức, trạng thái chưa rõ tiếp tục tra cứu.
-    testOrderInfo: Đơn Test - HKDN | Nhờ các chị không chuyển thành hóa đơn ạ.
+    testOrderInfo: Đơn Test - HKDN | Nhờ các anh/chị không chuyển thành hóa đơn ạ.
     accountVerification: Đã nhận tài liệu, tài khoản portal test và bộ partnerCode/accessKey/secretKey trong code
       PHP mẫu. Chưa gọi API để xác minh hiệu lực khóa, quyền hoàn tiền hoặc kết quả UAT.
     referenceImplementation:

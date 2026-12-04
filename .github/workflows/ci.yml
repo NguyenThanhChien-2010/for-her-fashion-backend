@@ -22,7 +22,7 @@ jobs:
         id: detect
         shell: bash
         run: |
-          if [[ -f package.json ]]; then
+          if [[ -f backend/package.json ]]; then
             echo "has_application=true" >> "$GITHUB_OUTPUT"
             echo "Backend application configuration found." >> "$GITHUB_STEP_SUMMARY"
           else
@@ -60,23 +60,33 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version-file: .nvmrc
+          node-version-file: backend/.nvmrc
           cache: npm
+          cache-dependency-path: backend/package-lock.json
       - name: Install dependencies
+        working-directory: backend
         run: npm ci
       - name: Audit dependencies
+        working-directory: backend
         run: npm audit --audit-level=high
       - name: Validate Prisma schema
+        working-directory: backend
         run: npm run prisma:validate
       - name: Generate Prisma Client
+        working-directory: backend
         run: npm run prisma:generate
       - name: Apply database migrations
+        working-directory: backend
         run: npm run prisma:migrate:deploy
       - name: Lint (check only)
+        working-directory: backend
         run: npm run lint -- --no-fix
       - name: Build
+        working-directory: backend
         run: npm run build
       - name: Test
+        working-directory: backend
         run: npm test -- --runInBand
       - name: End-to-end test
+        working-directory: backend
         run: npm run test:e2e
