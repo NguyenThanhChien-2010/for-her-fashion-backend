@@ -4885,9 +4885,11 @@ paths:
             example:
               checkoutContextId: '123'
               address:
-                recipientName: Nguyễn An
-                phone: 0901234567
-                addressLine: 12 Nguyễn Trãi, Phường Bến Thành, TP.HCM
+                recipientName: Local Customer
+                phone: '0901234567'
+                addressLine: 12 Nguyen Trai
+                province: TP.HCM
+                ward: Ben Thanh
               paymentMethod: COD
               promotionType: MEMBER
   /orders:
@@ -13947,6 +13949,61 @@ components:
       - id
       - source
       - items
+    CheckoutAddress:
+      type: object
+      description: Shipping address for checkout. Email is resolved from the verified customer account by the server.
+      properties:
+        recipientName:
+          type: string
+          minLength: 1
+          maxLength: 150
+          pattern: '\S'
+          example: Local Customer
+        phone:
+          type: string
+          minLength: 9
+          maxLength: 20
+          pattern: '^\+?[0-9]{9,15}$'
+          example: '0901234567'
+        addressLine:
+          type: string
+          minLength: 1
+          maxLength: 255
+          pattern: '\S'
+          example: 12 Nguyen Trai
+        province:
+          type: string
+          minLength: 1
+          maxLength: 100
+          pattern: '\S'
+          example: TP.HCM
+        ward:
+          type: string
+          nullable: true
+          minLength: 1
+          maxLength: 100
+          pattern: '\S'
+          example: Ben Thanh
+        district:
+          type: string
+          nullable: true
+          minLength: 1
+          maxLength: 100
+          pattern: '\S'
+          example: District 1
+        postalCode:
+          type: string
+          nullable: true
+          minLength: 1
+          maxLength: 10
+          pattern: '\S'
+          example: '700000'
+      required:
+      - recipientName
+      - phone
+      - addressLine
+      - province
+      additionalProperties: false
     CheckoutRequest:
       type: object
       properties:
@@ -13956,7 +14013,7 @@ components:
           description: ID nội bộ dạng chuỗi để không mất chính xác số nguyên lớn.
           example: '123'
         address:
-          $ref: '#/components/schemas/Address'
+          $ref: '#/components/schemas/CheckoutAddress'
         paymentMethod:
           type: string
           enum:

@@ -10,6 +10,7 @@ address: {
 recipientName: 'Customer M06 Test',
 phone: '0901234567',
 addressLine: 'Ho Chi Minh City',
+province: 'TP.HCM',
 },
 paymentMethod: 'COD',
 promotionType: 'NONE',

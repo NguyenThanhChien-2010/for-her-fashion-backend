@@ -1,3 +1,6 @@
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import { OrderShippingAddressService } from '../shipping/order-shipping-address.service';
+
 import {
   ConflictException,
   NotFoundException,
@@ -100,6 +103,16 @@ function fixture() {
   const context = makeContext();
 
   const tx = {
+    user: {
+      findUnique: jest.fn().mockResolvedValue({
+        id: 7,
+        email: 'customer@example.test',
+        emailVerifiedAt: new Date(),
+        role: 'CUSTOMER',
+        status: 'ACTIVE',
+      }),
+    },
+
     checkoutContext: {
       findFirst: jest.fn().mockResolvedValue(
         context,
@@ -140,6 +153,7 @@ function fixture() {
         vouchers,
         membership,
       ),
+      new OrderShippingAddressService(),
     ),
 
     evaluateVoucher,
@@ -461,6 +475,7 @@ const quoteRequest = {
     recipientName: 'Customer M06 Test',
     phone: '0901234567',
     addressLine: 'Ho Chi Minh City',
+    province: 'TP.HCM',
   },
 
   paymentMethod: 'COD',
@@ -553,7 +568,13 @@ describe('M06 CheckoutQuote persistence', () => {
 
           paymentMethod: 'COD',
 
-          address: quoteRequest.address,
+          address: {
+            ...quoteRequest.address,
+            email: 'customer@example.test',
+            ward: null,
+            district: null,
+            postalCode: null,
+          },
         },
 
         itemsSnapshot: result.items,
@@ -1198,7 +1219,13 @@ describe('M06 Promotion Snapshot Integrity', () => {
     productDiscountAmount: 0,
     merchandiseSubtotal: 700_000,
     paymentMethod: 'COD',
-    address: quoteRequest.address,
+    address: {
+            ...quoteRequest.address,
+            email: 'customer@example.test',
+            ward: null,
+            district: null,
+            postalCode: null,
+          },
   };
 
   it('SNAP-01 persists an isolated NONE snapshot', async () => {
@@ -1601,5 +1628,174 @@ describe('M06 Promotion Snapshot Integrity', () => {
         700_001,
       ),
     ).toThrow(UnprocessableEntityException);
+  });
+});
+
+describe('M06 Checkout Shipping Snapshot Integration', () => {
+  it('QS-01 persists account email and structured address', async () => {
+    const { service, client, create, tx } =
+      persistenceFixture();
+
+    await service.create(client, 7, {
+      ...quoteRequest,
+      address: {
+        ...quoteRequest.address,
+        ward: 'Ben Thanh',
+        district: 'District 1',
+        postalCode: '700000',
+      },
+    });
+
+    expect(tx.user.findUnique).toHaveBeenCalledTimes(1);
+
+    expect(create).toHaveBeenCalledTimes(1);
+
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          promotionSnapshot: expect.objectContaining({
+            address: {
+              ...quoteRequest.address,
+              email: 'customer@example.test',
+              ward: 'Ben Thanh',
+              district: 'District 1',
+              postalCode: '700000',
+            },
+          }),
+        }),
+      }),
+    );
+  });
+
+  it('QS-02 does not persist a quote with missing province', async () => {
+    const { service, client, create } =
+      persistenceFixture();
+
+    await expect(
+      service.create(client, 7, {
+        ...quoteRequest,
+        address: {
+          ...quoteRequest.address,
+          province: undefined as unknown as string,
+        },
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it('QS-03 does not persist a quote for an unverified account', async () => {
+    const { service, client, create, tx } =
+      persistenceFixture();
+
+    tx.user.findUnique.mockResolvedValue({
+      id: 7,
+      email: 'customer@example.test',
+      emailVerifiedAt: null,
+      role: 'CUSTOMER',
+      status: 'ACTIVE',
+    });
+
+    await expect(
+      service.create(client, 7, quoteRequest),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it('QS-04 does not persist a quote with a locked account', async () => {
+    const { service, client, create, tx } =
+      persistenceFixture();
+
+    tx.user.findUnique.mockResolvedValue({
+      id: 7,
+      email: 'customer@example.test',
+      emailVerifiedAt: new Date(),
+      role: 'CUSTOMER',
+      status: 'LOCKED',
+    });
+
+    await expect(
+      service.create(client, 7, quoteRequest),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it('QS-05 preserves the original pricing results', async () => {
+    const { service, client } =
+      persistenceFixture();
+
+    const result = await service.create(
+      client,
+      7,
+      quoteRequest,
+    );
+
+    expect(result).toMatchObject({
+      subtotal: 700_000,
+      discountAmount: 0,
+      shippingFee: 30_000,
+      totalAmount: 730_000,
+      promotionType: 'NONE',
+    });
+  });
+
+  it('QS-06 preserves shipping information captured at quote time', async () => {
+    const { service, client, create, tx } =
+      persistenceFixture();
+
+    await service.create(client, 7, quoteRequest);
+
+    tx.user.findUnique.mockResolvedValue({
+      id: 7,
+      email: 'changed@example.test',
+      emailVerifiedAt: new Date(),
+      role: 'CUSTOMER',
+      status: 'ACTIVE',
+    });
+
+    await service.create(client, 7, quoteRequest);
+
+    expect(create).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({
+        data: expect.objectContaining({
+          promotionSnapshot: expect.objectContaining({
+            address: expect.objectContaining({
+              email: 'customer@example.test',
+            }),
+          }),
+        }),
+      }),
+    );
+
+    expect(create).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        data: expect.objectContaining({
+          promotionSnapshot: expect.objectContaining({
+            address: expect.objectContaining({
+              email: 'changed@example.test',
+            }),
+          }),
+        }),
+      }),
+    );
+  });
+
+  it('QS-07 preserves account query errors without persisting a quote', async () => {
+    const { service, client, create, tx } =
+      persistenceFixture();
+
+    const error = new Error('Account query failed');
+
+    tx.user.findUnique.mockRejectedValue(error);
+
+    await expect(
+      service.create(client, 7, quoteRequest),
+    ).rejects.toBe(error);
+
+    expect(create).not.toHaveBeenCalled();
   });
 });

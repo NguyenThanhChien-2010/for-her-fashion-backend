@@ -14,6 +14,10 @@ import {
 
 class DuplicateClaimError extends Error {}
 
+export interface IdempotencyTransactionOptions {
+  readonly isolationLevel?: Prisma.TransactionIsolationLevel;
+}
+
 export function hashIdempotencyRequest(
   payload: Record<string, unknown>,
 ): string {
@@ -73,6 +77,7 @@ export class IdempotencyService {
       data: T;
     }>,
     requestHash?: string,
+    options?: Readonly<IdempotencyTransactionOptions>,
   ): Promise<T> {
     const where = {
       subjectKey_scope_key: {
@@ -83,102 +88,108 @@ export class IdempotencyService {
     };
 
     try {
-      return await this.prisma.$transaction(
-        async (tx) => {
-          const now = new Date();
+      const operation = async (tx: PrismaTransactionClient): Promise<T> => {
+      const now = new Date();
 
-          //  XÓA KEY ĐÃ HẾT HẠN
+      //  XÓA KEY ĐÃ HẾT HẠN
 
-          await tx.idempotencyKey.deleteMany({
-            where: {
-              subjectKey,
-              scope,
-              key,
-              expiresAt: {
-                lte: now,
-              },
-            },
-          });
+      await tx.idempotencyKey.deleteMany({
+        where: {
+          subjectKey,
+          scope,
+          key,
+          expiresAt: {
+            lte: now,
+          },
+        },
+      });
 
-          // KIỂM TRA KEY ĐÃ TỒN TẠI
+      // KIỂM TRA KEY ĐÃ TỒN TẠI
 
-          const existing =
-            await tx.idempotencyKey.findUnique({
-              where,
-            });
+      const existing =
+        await tx.idempotencyKey.findUnique({
+          where,
+        });
 
-          if (existing) {
-            // Cùng key nhưng khác payload -> 409.
-            this.assertSameRequest(
-              existing.requestHash,
-              requestHash,
-            );
+      if (existing) {
+        // Cùng key nhưng khác payload -> 409.
+        this.assertSameRequest(
+          existing.requestHash,
+          requestHash,
+        );
 
-            if (existing.state === 'PROCESSING') {
-              throw new ConflictException(
-                'Request is in progress',
-              );
-            }
+        if (existing.state === 'PROCESSING') {
+          throw new ConflictException(
+            'Request is in progress',
+          );
+        }
 
-            if (existing.state !== 'COMPLETED') {
-              throw new ConflictException(
-                'Idempotency request is not completed',
-              );
-            }
+        if (existing.state !== 'COMPLETED') {
+          throw new ConflictException(
+            'Idempotency request is not completed',
+          );
+        }
 
-            // Cùng key và cùng payload:
-            // trả lại kết quả đã lưu.
-            return existing.response as T;
+        // Cùng key và cùng payload:
+        // trả lại kết quả đã lưu.
+        return existing.response as T;
+      }
+
+      // CLAIM IDEMPOTENCY KEY
+
+      const claim = await tx.idempotencyKey
+        .create({
+          data: {
+            subjectKey,
+            scope,
+            key,
+            requestHash: requestHash ?? null,
+            state: 'PROCESSING',
+            expiresAt: new Date(
+              now.getTime() + 24 * 60 * 60 * 1000,
+            ),
+          },
+        })
+        .catch((error: unknown) => {
+          if (
+            this.isPrismaError(error, 'P2002')
+          ) {
+            throw new DuplicateClaimError();
           }
 
-          // CLAIM IDEMPOTENCY KEY
+          throw error;
+        });
 
-          const claim = await tx.idempotencyKey
-            .create({
-              data: {
-                subjectKey,
-                scope,
-                key,
-                requestHash: requestHash ?? null,
-                state: 'PROCESSING',
-                expiresAt: new Date(
-                  now.getTime() + 24 * 60 * 60 * 1000,
-                ),
-              },
-            })
-            .catch((error: unknown) => {
-              if (
-                this.isPrismaError(error, 'P2002')
-              ) {
-                throw new DuplicateClaimError();
-              }
+      // 4. THỰC HIỆN NGHIỆP VỤ
 
-              throw error;
-            });
+      const result = await fn(tx);
 
-          // 4. THỰC HIỆN NGHIỆP VỤ
+      // 5. LƯU KẾT QUẢ
 
-          const result = await fn(tx);
-
-          // 5. LƯU KẾT QUẢ
-
-          await tx.idempotencyKey.update({
-            where: {
-              id: claim.id,
-            },
-            data: {
-              state: 'COMPLETED',
-              response:
-                result.data ?? Prisma.JsonNull,
-              resourceId: String(
-                result.statusCode,
-              ),
-            },
-          });
-
-          return result.data;
+      await tx.idempotencyKey.update({
+        where: {
+          id: claim.id,
         },
-      );
+        data: {
+          state: 'COMPLETED',
+          response:
+            result.data ?? Prisma.JsonNull,
+          resourceId: String(
+            result.statusCode,
+          ),
+        },
+      });
+
+      return result.data;
+      };
+
+      if (options?.isolationLevel === undefined) {
+        return await this.prisma.$transaction(operation);
+      }
+
+      return await this.prisma.$transaction(operation, {
+        isolationLevel: options.isolationLevel,
+      });
     } catch (error) {
 
       // 6. REQUEST ĐỒNG THỜI CÙNG KEY
@@ -210,7 +221,13 @@ export class IdempotencyService {
 
       // DATABASE TRANSACTION CONFLICT
 
-      if (this.isPrismaError(error, 'P2034')) {
+      if (
+        this.isPrismaError(error, 'P2034') ||
+        (scope === 'orders.create' &&
+          error instanceof Prisma.PrismaClientKnownRequestError &&
+          error.code === 'P2010' &&
+          (error.meta?.code === '1213' || error.meta?.code === 1213))
+      ) {
         throw new ConflictException(
           'Concurrent request; retry with the same key',
         );

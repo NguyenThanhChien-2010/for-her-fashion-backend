@@ -25,6 +25,7 @@ const validRequest = {
     recipientName: 'Customer M06 Test',
     phone: '0901234567',
     addressLine: 'Ho Chi Minh City',
+    province: 'TP.HCM',
   },
   paymentMethod: 'COD',
   promotionType: 'NONE',
@@ -255,4 +256,99 @@ describe('M06 CheckoutQuoteController HTTP', () => {
       .send(validRequest)
       .expect(422);
   });
+
+  it.each([
+    undefined,
+    null,
+    '',
+    ' ',
+    123,
+    'a'.repeat(101),
+  ])('HTTP-ADDR-01 rejects an invalid province: %p', async (province) => {
+    await postQuote(UserRole.CUSTOMER)
+      .send({
+        ...validRequest,
+        address: {
+          ...validRequest.address,
+          province,
+        },
+      })
+      .expect(400);
+
+    expect(applicationMock.create)
+      .not.toHaveBeenCalled();
+  });
+
+  it('HTTP-ADDR-02 rejects a client supplied shipping email', async () => {
+    await postQuote(UserRole.CUSTOMER)
+      .send({
+        ...validRequest,
+        address: {
+          ...validRequest.address,
+          email: 'other@example.test',
+        },
+      })
+      .expect(400);
+
+    expect(applicationMock.create)
+      .not.toHaveBeenCalled();
+  });
+
+  it('HTTP-ADDR-03 forwards structured shipping fields', async () => {
+    const body = {
+      ...validRequest,
+      address: {
+        ...validRequest.address,
+        ward: 'Ben Thanh',
+        district: 'District 1',
+        postalCode: '700000',
+      },
+    };
+
+    await postQuote(UserRole.CUSTOMER)
+      .send(body)
+      .expect(200);
+
+    expect(applicationMock.create)
+      .toHaveBeenCalledTimes(1);
+
+    expect(applicationMock.create)
+      .toHaveBeenCalledWith(
+        7,
+        expect.objectContaining({
+          address: expect.objectContaining(body.address),
+        }),
+      );
+  });
+
+  it('HTTP-ADDR-04 rejects an oversized recipient name', async () => {
+    await postQuote(UserRole.CUSTOMER)
+      .send({
+        ...validRequest,
+        address: {
+          ...validRequest.address,
+          recipientName: 'a'.repeat(151),
+        },
+      })
+      .expect(400);
+
+    expect(applicationMock.create)
+      .not.toHaveBeenCalled();
+  });
+
+  it('HTTP-ADDR-05 rejects an oversized address line', async () => {
+    await postQuote(UserRole.CUSTOMER)
+      .send({
+        ...validRequest,
+        address: {
+          ...validRequest.address,
+          addressLine: 'a'.repeat(256),
+        },
+      })
+      .expect(400);
+
+    expect(applicationMock.create)
+      .not.toHaveBeenCalled();
+  });
+
 });

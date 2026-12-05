@@ -1,3 +1,5 @@
+import { OrderShippingAddressService } from '../shipping/order-shipping-address.service';
+
 import {
   ConflictException,
   Injectable,
@@ -204,6 +206,7 @@ function readContextItems(
 export class CheckoutQuoteService {
   constructor(
     private readonly promotions: CheckoutPromotionService,
+    private readonly shipping: OrderShippingAddressService,
   ) {}
 
   async create(
@@ -219,6 +222,13 @@ export class CheckoutQuoteService {
       tx,
       userId,
       input.checkoutContextId,
+    );
+
+    // Resolve shipping using the authenticated account.
+    const shippingAddress = await this.shipping.resolve(
+      tx,
+      userId,
+      input.address,
     );
 
     // Evaluate promotion with server-side data
@@ -321,14 +331,7 @@ export class CheckoutQuoteService {
         input.paymentMethod,
 
       address: {
-        recipientName:
-          input.address.recipientName.trim(),
-
-        phone:
-          input.address.phone,
-
-        addressLine:
-          input.address.addressLine.trim(),
+        ...shippingAddress,
       },
     } satisfies Prisma.InputJsonObject;
 
