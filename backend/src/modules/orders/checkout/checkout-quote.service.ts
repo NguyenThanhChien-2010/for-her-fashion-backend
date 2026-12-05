@@ -4,8 +4,16 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
+
 import type { Prisma } from '@prisma/client';
-import type { CheckoutQuoteDto } from './checkout-quote.dto';
+
+import type {
+  CheckoutQuoteDto,
+} from './checkout-quote.dto';
+
+import {
+  CheckoutPromotionService,
+} from './checkout-promotion.service';
 
 import {
   apiErrorPayload,
@@ -44,7 +52,10 @@ function invalid(message: string): never {
 
 function conflict(message: string): never {
   throw new ConflictException(
-    apiErrorPayload(ErrorCode.CONFLICT, message),
+    apiErrorPayload(
+      ErrorCode.CONFLICT,
+      message,
+    ),
   );
 }
 
@@ -53,7 +64,9 @@ export function calculateQuoteTotals(
   promotionDiscount = 0,
 ) {
   if (items.length === 0) {
-    return invalid('Cần ít nhất một sản phẩm.');
+    return invalid(
+      'Cần ít nhất một sản phẩm.',
+    );
   }
 
   let subtotal = 0;
@@ -75,17 +88,23 @@ export function calculateQuoteTotals(
       unitPrice > originalUnitPrice ||
       quantity <= 0
     ) {
-      return invalid('Giá hoặc số lượng không hợp lệ.');
+      return invalid(
+        'Giá hoặc số lượng không hợp lệ.',
+      );
     }
 
     subtotal += originalUnitPrice * quantity;
-    merchandiseSubtotal += unitPrice * quantity;
+
+    merchandiseSubtotal +=
+      unitPrice * quantity;
 
     if (
       !Number.isSafeInteger(subtotal) ||
       subtotal > MAX_VND_AMOUNT
     ) {
-      return invalid('Tiền hàng vượt giới hạn hỗ trợ.');
+      return invalid(
+        'Tiền hàng vượt giới hạn hỗ trợ.',
+      );
     }
   }
 
@@ -94,11 +113,15 @@ export function calculateQuoteTotals(
     promotionDiscount < 0 ||
     promotionDiscount > merchandiseSubtotal
   ) {
-    return invalid('Số tiền ưu đãi không hợp lệ.');
+    return invalid(
+      'Số tiền ưu đãi không hợp lệ.',
+    );
   }
 
   const discountAmount =
-    subtotal - merchandiseSubtotal + promotionDiscount;
+    subtotal -
+    merchandiseSubtotal +
+    promotionDiscount;
 
   const totalAmount =
     merchandiseSubtotal -
@@ -106,7 +129,9 @@ export function calculateQuoteTotals(
     CHECKOUT_SHIPPING_FEE;
 
   if (totalAmount > MAX_VND_AMOUNT) {
-    return invalid('Tổng tiền vượt giới hạn hỗ trợ.');
+    return invalid(
+      'Tổng tiền vượt giới hạn hỗ trợ.',
+    );
   }
 
   return {
@@ -118,9 +143,16 @@ export function calculateQuoteTotals(
   };
 }
 
-function readContextItems(value: Prisma.JsonValue) {
-  if (!Array.isArray(value) || value.length === 0) {
-    return conflict('Phiên thanh toán không có sản phẩm.');
+function readContextItems(
+  value: Prisma.JsonValue,
+) {
+  if (
+    !Array.isArray(value) ||
+    value.length === 0
+  ) {
+    return conflict(
+      'Phiên thanh toán không có sản phẩm.',
+    );
   }
 
   const seen = new Set<string>();
@@ -131,10 +163,16 @@ function readContextItems(value: Prisma.JsonValue) {
       typeof row !== 'object' ||
       Array.isArray(row)
     ) {
-      return conflict('Dữ liệu phiên thanh toán không hợp lệ.');
+      return conflict(
+        'Dữ liệu phiên thanh toán không hợp lệ.',
+      );
     }
 
-    const { id, variantId, quantity } = row;
+    const {
+      id,
+      variantId,
+      quantity,
+    } = row;
 
     if (
       typeof id !== 'string' ||
@@ -147,7 +185,9 @@ function readContextItems(value: Prisma.JsonValue) {
       quantity > 2_147_483_647 ||
       seen.has(variantId)
     ) {
-      return conflict('Dữ liệu SKU không hợp lệ.');
+      return conflict(
+        'Dữ liệu SKU không hợp lệ.',
+      );
     }
 
     seen.add(variantId);
@@ -162,32 +202,35 @@ function readContextItems(value: Prisma.JsonValue) {
 
 @Injectable()
 export class CheckoutQuoteService {
+  constructor(
+    private readonly promotions: CheckoutPromotionService,
+  ) {}
+
   async create(
     tx: Prisma.TransactionClient,
     userId: number,
     input: CheckoutQuoteDto,
   ) {
-    // Promotions are implemented in M06.04.
-    // Never silently ignore a requested discount.
-    if (input.promotionType !== 'NONE') {
-      return invalid(
-        'Loại ưu đãi chưa được hỗ trợ ở giai đoạn này.',
-      );
-    }
+    // Validate promotion selection.
+    this.promotions.validateSelection(input);
 
-    if (
-      input.voucherCode != null &&
-      input.voucherCode.trim() !== ''
-    ) {
-      return invalid(
-        'Không được gửi mã ưu đãi khi chọn NONE.',
-      );
-    }
-
+    // Read checkout context and current prices.
     const prepared = await this.prepare(
       tx,
       userId,
       input.checkoutContextId,
+    );
+
+    // Evaluate promotion with server-side data
+    // and authenticated customer identity.
+    const promotion = await this.promotions.evaluate(
+      input,
+      prepared.merchandiseSubtotal,
+      tx,
+      {
+        userId,
+        lines: prepared.items,
+      },
     );
 
     const {
@@ -195,46 +238,130 @@ export class CheckoutQuoteService {
       source,
       expiresAt,
       items,
+    } = prepared;
+
+    // Calculate final quote totals.
+    const {
       subtotal,
       merchandiseSubtotal,
       discountAmount,
       shippingFee,
       totalAmount,
-    } = prepared;
+    } = calculateQuoteTotals(
+      items,
+      promotion.discountAmount,
+    );
 
+    // Preserve promotion information at quote time.
     const promotionSnapshot = {
       snapshotVersion: 1,
+
       source,
-      promotionType: input.promotionType,
-      promotionPercent: 0,
-      promotionDiscount: 0,
-      productDiscountAmount: subtotal - merchandiseSubtotal,
+
+      promotionType:
+        promotion.promotionType,
+
+      promotionPercent:
+        promotion.promotionPercent,
+
+      promotionDiscount:
+        promotion.discountAmount,
+
+      productDiscountAmount:
+        subtotal - merchandiseSubtotal,
+
       merchandiseSubtotal,
-      requiresVerification: false,
-      voucherCode: null,
-      paymentMethod: input.paymentMethod,
+
+      requiresVerification:
+        promotion.requiresVerification,
+
+      voucherCode:
+        promotion.voucherCode,
+
+      // M05 voucher snapshot.
+      ...(promotion.voucherId !== undefined
+        ? {
+            voucherId:
+              promotion.voucherId,
+          }
+        : {}),
+
+      ...(promotion.voucherVersion !== undefined
+        ? {
+            voucherVersion:
+              promotion.voucherVersion,
+          }
+        : {}),
+
+      // M09 membership snapshot.
+      ...(promotion.membershipTier !== undefined &&
+      promotion.membershipPolicyVersion !== undefined
+        ? {
+            membershipTier:
+              promotion.membershipTier,
+
+            membershipPolicyVersion:
+              promotion.membershipPolicyVersion,
+
+            memberProfileId:
+              promotion.memberProfileId ?? null,
+          }
+        : {}),
+
+      // M09 birthday snapshot.
+      ...(promotion.birthdayYear != null
+        ? {
+            birthdayYear:
+              promotion.birthdayYear,
+          }
+        : {}),
+
+
+      paymentMethod:
+        input.paymentMethod,
+
       address: {
-        recipientName: input.address.recipientName.trim(),
-        phone: input.address.phone,
-        addressLine: input.address.addressLine.trim(),
+        recipientName:
+          input.address.recipientName.trim(),
+
+        phone:
+          input.address.phone,
+
+        addressLine:
+          input.address.addressLine.trim(),
       },
     } satisfies Prisma.InputJsonObject;
 
-    if (expiresAt.getTime() <= Date.now()) {
-      return conflict('Phiên thanh toán đã hết hạn.');
+    // Recheck expiry before persistence.
+    if (
+      expiresAt.getTime() <= Date.now()
+    ) {
+      return conflict(
+        'Phiên thanh toán đã hết hạn.',
+      );
     }
 
+    // Checkout quote does not create orders,
+    // deduct inventory or reserve promotions.
     const quote = await tx.checkoutQuote.create({
       data: {
         contextId,
+
         subtotal,
+
         discountAmount,
+
         shippingFee,
+
         totalAmount,
+
         promotionSnapshot,
+
         itemsSnapshot: items,
+
         expiresAt,
       },
+
       select: {
         id: true,
       },
@@ -242,16 +369,37 @@ export class CheckoutQuoteService {
 
     return {
       id: String(quote.id),
-      checkoutContextId: String(contextId),
+
+      checkoutContextId:
+        String(contextId),
+
       items,
+
       subtotal,
+
       discountAmount,
+
       shippingFee,
+
       totalAmount,
+
       currency: 'VND' as const,
-      promotionType: input.promotionType,
-      promotionPercent: 0,
-      requiresVerification: false,
+
+      ...(promotion.membershipTier !== undefined
+        ? {
+            membershipTier:
+              promotion.membershipTier,
+          }
+        : {}),
+
+      promotionType:
+        promotion.promotionType,
+
+      promotionPercent:
+        promotion.promotionPercent,
+
+      requiresVerification:
+        promotion.requiresVerification,
     };
   }
 
@@ -260,16 +408,23 @@ export class CheckoutQuoteService {
     userId: number,
     checkoutContextId: string,
   ) {
-    if (!POSITIVE_INT32_ID_PATTERN.test(checkoutContextId)) {
-      return invalid('Mã phiên thanh toán không hợp lệ.');
+    if (
+      !POSITIVE_INT32_ID_PATTERN.test(
+        checkoutContextId,
+      )
+    ) {
+      return invalid(
+        'Mã phiên thanh toán không hợp lệ.',
+      );
     }
 
-    const context = await tx.checkoutContext.findFirst({
-      where: {
-        id: Number(checkoutContextId),
-        userId,
-      },
-    });
+    const context =
+      await tx.checkoutContext.findFirst({
+        where: {
+          id: Number(checkoutContextId),
+          userId,
+        },
+      });
 
     if (!context) {
       throw new NotFoundException(
@@ -280,54 +435,83 @@ export class CheckoutQuoteService {
       );
     }
 
-    if (context.expiresAt.getTime() <= Date.now()) {
-      return conflict('Phiên thanh toán đã hết hạn.');
+    if (
+      context.expiresAt.getTime() <= Date.now()
+    ) {
+      return conflict(
+        'Phiên thanh toán đã hết hạn.',
+      );
     }
 
     if (
       context.source !== 'CART' &&
       context.source !== 'BUY_NOW'
     ) {
-      return conflict('Nguồn phiên thanh toán không hợp lệ.');
+      return conflict(
+        'Nguồn phiên thanh toán không hợp lệ.',
+      );
     }
 
-    const requested = readContextItems(context.items);
+    const requested = readContextItems(
+      context.items,
+    );
 
-    const variants = await tx.productVariant.findMany({
-      where: {
-        id: {
-          in: requested.map((item) => item.variantId),
+    const variants =
+      await tx.productVariant.findMany({
+        where: {
+          id: {
+            in: requested.map(
+              (item) => item.variantId,
+            ),
+          },
         },
-      },
-      select: cartVariantSelect,
-    });
+
+        select: cartVariantSelect,
+      });
 
     const variantMap = new Map(
-      variants.map((variant) => [variant.id, variant]),
+      variants.map(
+        (variant) => [
+          variant.id,
+          variant,
+        ],
+      ),
     );
 
     const items = requested.map((row) => {
-      const variant = variantMap.get(row.variantId);
+      const variant = variantMap.get(
+        row.variantId,
+      );
 
       if (!variant) {
-        return conflict('Có SKU không còn tồn tại.');
+        return conflict(
+          'Có SKU không còn tồn tại.',
+        );
       }
 
       const item = toCartItem({
         id: row.id,
+
         quantity: row.quantity,
+
         selected: true,
+
         variant,
       });
 
       if (!item.eligible) {
         throw new ConflictException({
           code: 'INSUFFICIENT_STOCK',
-          message: 'Có SKU không đủ điều kiện thanh toán.',
+
+          message:
+            'Có SKU không đủ điều kiện thanh toán.',
+
           details: [
             {
               field: 'items.quantity',
-              message: `${item.sku}: ${item.ineligibleReason}`,
+
+              message:
+                `${item.sku}: ${item.ineligibleReason}`,
             },
           ],
         });
@@ -336,17 +520,27 @@ export class CheckoutQuoteService {
       return item;
     });
 
-    if (context.expiresAt.getTime() <= Date.now()) {
-      return conflict('Phiên thanh toán đã hết hạn.');
+    if (
+      context.expiresAt.getTime() <= Date.now()
+    ) {
+      return conflict(
+        'Phiên thanh toán đã hết hạn.',
+      );
     }
 
-    const totals = calculateQuoteTotals(items);
+    const totals = calculateQuoteTotals(
+      items,
+    );
 
     return {
       contextId: context.id,
+
       source: context.source,
+
       expiresAt: context.expiresAt,
+
       items,
+
       ...totals,
     };
   }
