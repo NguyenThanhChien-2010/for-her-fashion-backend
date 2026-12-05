@@ -31,6 +31,11 @@ import { OrderCreationOrchestrationService } from './placement/order-creation-or
 import { OrderCreationMetadataService } from './placement/order-creation-metadata.service';
 import { OrderCreationApplicationService } from './placement/order-creation-application.service';
 
+import { CustomerOrdersController } from './tracking/customer-orders.controller';
+import { CustomerOrderListService } from './tracking/customer-order-list.service';
+import { CustomerOrderDetailService } from './tracking/customer-order-detail.service';
+import { CustomerOrderHistoryService } from './tracking/customer-order-history.service';
+
 @Module({
   imports: [
     KiotVietModule,
@@ -42,6 +47,7 @@ import { OrderCreationApplicationService } from './placement/order-creation-appl
   controllers: [
     CheckoutQuoteController,
     OrderCreationController,
+    CustomerOrdersController,
   ],
   providers: [
     // M06 Checkout.
@@ -79,6 +85,11 @@ import { OrderCreationApplicationService } from './placement/order-creation-appl
     // M06 complete order creation application.
     OrderCreationMetadataService,
     OrderCreationApplicationService,
+
+    // M06 Customer Order Tracking.
+    CustomerOrderListService,
+    CustomerOrderDetailService,
+    CustomerOrderHistoryService,
   ],
   exports: [],
 })
