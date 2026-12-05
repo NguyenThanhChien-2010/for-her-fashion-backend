@@ -36,6 +36,13 @@ import { CustomerOrderListService } from './tracking/customer-order-list.service
 import { CustomerOrderDetailService } from './tracking/customer-order-detail.service';
 import { CustomerOrderHistoryService } from './tracking/customer-order-history.service';
 
+import { AdminOrdersController } from './tracking/admin-orders.controller';
+import { AdminAccountOrdersController } from './tracking/admin-account-orders.controller';
+import { AdminOrderListService } from './tracking/admin-order-list.service';
+import { AdminOrderDetailService } from './tracking/admin-order-detail.service';
+import { AdminOrderHistoryService } from './tracking/admin-order-history.service';
+import { AdminAccountOrderListService } from './tracking/admin-account-order-list.service';
+
 @Module({
   imports: [
     KiotVietModule,
@@ -48,6 +55,8 @@ import { CustomerOrderHistoryService } from './tracking/customer-order-history.s
     CheckoutQuoteController,
     OrderCreationController,
     CustomerOrdersController,
+    AdminOrdersController,
+    AdminAccountOrdersController,
   ],
   providers: [
     // M06 Checkout.
@@ -90,6 +99,12 @@ import { CustomerOrderHistoryService } from './tracking/customer-order-history.s
     CustomerOrderListService,
     CustomerOrderDetailService,
     CustomerOrderHistoryService,
+
+    // M06 Admin Order Tracking.
+    AdminOrderListService,
+    AdminOrderDetailService,
+    AdminOrderHistoryService,
+    AdminAccountOrderListService,
   ],
   exports: [],
 })
